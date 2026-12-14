@@ -48,9 +48,16 @@ interface UIState {
   dismissToast: (id: string) => void;
 }
 
+/** Scroll-Position je Tab, damit jeder Tab dort weitermacht, wo du warst (wie bei iOS) */
+export const tabScroll: Partial<Record<Tab, number>> = {};
+
 export const useUI = create<UIState>()((set, get) => ({
   tab: 'home',
-  setTab: (tab) => set({ tab }),
+  setTab: (tab) =>
+    set((s) => {
+      if (s.tab !== tab) tabScroll[s.tab] = window.scrollY;
+      return { tab };
+    }),
   sheets: [],
   open: (s) => set((st) => ({ sheets: [...st.sheets, { ...s, key: uid() }] })),
   replace: (s) => set((st) => ({ sheets: [...st.sheets.slice(0, -1), { ...s, key: uid() }] })),

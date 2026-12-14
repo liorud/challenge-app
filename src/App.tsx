@@ -1,4 +1,3 @@
-import { motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Ambient } from './components/Ambient';
 import { TabBar } from './components/TabBar';
@@ -12,7 +11,7 @@ import { Nutrition } from './screens/Nutrition';
 import { Onboarding } from './screens/Onboarding';
 import { SettingsScreen } from './screens/Settings';
 import { useStore } from './store/useStore';
-import { useUI } from './store/useUI';
+import { tabScroll, useUI } from './store/useUI';
 
 function useResolvedTheme() {
   const pref = useStore((s) => s.settings.theme);
@@ -74,8 +73,9 @@ export default function App() {
   useResolvedTheme();
   useAchievementWatcher();
 
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
+  // Vor dem Zeichnen an die richtige Stelle scrollen, sonst springt die Seite sichtbar
+  useLayoutEffect(() => {
+    window.scrollTo({ top: tabScroll[tab] ?? 0 });
   }, [tab]);
 
   const Screen = SCREENS[tab];
@@ -88,9 +88,11 @@ export default function App() {
           <Onboarding />
         ) : (
           <>
-            <motion.main key={tab} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.16, ease: 'easeOut' }}>
+            {/* Sofortiger Wechsel wie bei iOS. Ein Einblenden über die Deckkraft lässt auf iOS
+                den Milchglas-Effekt kurz wegfallen, das sieht wie Flackern aus. */}
+            <main key={tab}>
               <Screen />
-            </motion.main>
+            </main>
             <TabBar />
           </>
         )}

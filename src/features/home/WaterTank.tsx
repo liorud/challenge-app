@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { splash } from '../../lib/splash';
 
 /*
@@ -450,7 +450,8 @@ export function WaterTank({ ml, goal }: { ml: number; goal: number }) {
   const sim = useRef<WaterSim | null>(null);
   const prev = useRef(ml);
 
-  useEffect(() => {
+  // Vor dem ersten Zeichnen anlegen, damit die Kachel nie kurz leer ist
+  useLayoutEffect(() => {
     sim.current = new WaterSim(ref.current!, ml / goal, goal);
     return () => {
       sim.current?.destroy();
