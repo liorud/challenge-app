@@ -1,13 +1,15 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { calcGoals } from '../lib/calc';
-import { todayKey, uid } from '../lib/date';
+import { calcGoals, completeGoals } from '../lib/calc';
+import { nowTime, todayKey, uid } from '../lib/date';
 import type {
   CardioEntry,
   DayKey,
+  ExtraNutrient,
   FoodEntry,
   FoodItem,
   Goals,
+  MealType,
   Profile,
   Settings,
   SleepEntry,
@@ -32,7 +34,7 @@ export interface DataState {
 }
 
 interface Actions {
-  completeOnboarding: (p: Profile) => void;
+  completeOnboarding: (p: Profile, opts?: { workoutsPerWeek?: number; nutrients?: ExtraNutrient[] }) => void;
   updateProfile: (p: Partial<Profile>) => void;
   setGoals: (g: Partial<Goals>, manual?: boolean) => void;
   resetGoalsToAuto: () => void;
@@ -40,6 +42,8 @@ interface Actions {
   addFood: (e: Omit<FoodEntry, 'id' | 'createdAt'>) => void;
   updateFood: (id: string, e: Partial<FoodEntry>) => void;
   removeFood: (id: string) => void;
+  /** Einträge (z. B. das Frühstück von gestern) auf einen anderen Tag übernehmen */
+  copyFoods: (entries: FoodEntry[], date: DayKey, meal: MealType) => void;
   saveLibraryItem: (item: Omit<FoodItem, 'id' | 'uses' | 'lastUsed'> & { id?: string }) => FoodItem;
   removeLibraryItem: (id: string) => void;
 
@@ -63,7 +67,7 @@ interface Actions {
 
 const initial: DataState = {
   profile: null,
-  goals: { kcal: 2200, protein: 140, carbs: 240, fat: 70, waterMl: 2500, sleepHours: 8, workoutsPerWeek: 3 },
+  goals: completeGoals({ kcal: 2200, protein: 140, carbs: 240, fat: 70, waterMl: 2500, sleepHours: 8, workoutsPerWeek: 3 }),
   autoGoals: true,
   foods: [],
   library: [],
@@ -77,6 +81,9 @@ const initial: DataState = {
   settings: { theme: 'system', addExerciseKcal: false, forceMotion: true }
 };
 
+/** Ergänzt Felder, die ältere Daten oder Backups noch nicht haben */
+const upgrade = (s: DataState): DataState => ({ ...s, goals: completeGoals(s.goals ?? initial.goals) });
+
 const sortByDate = <T extends { date: string; time?: string }>(arr: T[]) =>
   [...arr].sort((a, b) => (b.date + (b.time ?? '')).localeCompare(a.date + (a.time ?? '')));
 
@@ -85,13 +92,17 @@ export const useStore = create<DataState & Actions>()(
     (set, get) => ({
       ...initial,
 
-      completeOnboarding: (p) =>
-        set((s) => ({
-          profile: p,
-          goals: calcGoals(p, s.goals),
-          autoGoals: true,
-          weights: [{ date: todayKey(), kg: p.weightKg }]
-        })),
+      completeOnboarding: (p, opts) =>
+        set((s) => {
+          const goals = calcGoals(p);
+          return {
+            profile: p,
+            goals: { ...goals, sleepHours: s.goals.sleepHours, workoutsPerWeek: opts?.workoutsPerWeek ?? goals.workoutsPerWeek },
+            autoGoals: true,
+            weights: [{ date: todayKey(), kg: p.weightKg }],
+            settings: opts?.nutrients ? { ...s.settings, nutrients: opts.nutrients } : s.settings
+          };
+        }),
 
       updateProfile: (patch) =>
         set((s) => {
@@ -102,7 +113,7 @@ export const useStore = create<DataState & Actions>()(
 
       setGoals: (g, manual = true) =>
         set((s) => {
-          const nutritionTouched = ['kcal', 'protein', 'carbs', 'fat', 'waterMl'].some((k) => k in g);
+          const nutritionTouched = ['kcal', 'protein', 'carbs', 'fat', 'waterMl', 'fiber', 'sugar', 'satFat', 'salt'].some((k) => k in g);
           return { goals: { ...s.goals, ...g }, autoGoals: manual && nutritionTouched ? false : s.autoGoals };
         }),
 
@@ -113,6 +124,20 @@ export const useStore = create<DataState & Actions>()(
         set((s) => ({ foods: sortByDate([...s.foods, { ...e, id: uid(), createdAt: new Date().toISOString() }]) })),
       updateFood: (id, e) => set((s) => ({ foods: sortByDate(s.foods.map((f) => (f.id === id ? { ...f, ...e } : f))) })),
       removeFood: (id) => set((s) => ({ foods: s.foods.filter((f) => f.id !== id) })),
+      copyFoods: (entries, date, meal) =>
+        set((s) => {
+          const now = new Date().toISOString();
+          const time = date === todayKey() ? nowTime() : undefined;
+          const copies = entries.map(({ id: _id, createdAt: _c, scanned: _s, ...e }) => ({
+            ...e,
+            id: uid(),
+            date,
+            meal,
+            time: time ?? e.time,
+            createdAt: now
+          }));
+          return { foods: sortByDate([...s.foods, ...copies]) };
+        }),
 
       saveLibraryItem: (item) => {
         const lib = get().library;
@@ -182,14 +207,20 @@ export const useStore = create<DataState & Actions>()(
 
       setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
 
-      importData: (d) => set(() => ({ ...initial, ...d, settings: { ...initial.settings, ...(d.settings ?? {}) } })),
+      importData: (d) => set(() => upgrade({ ...initial, ...d, settings: { ...initial.settings, ...(d.settings ?? {}) } })),
 
       resetAll: () => set(() => ({ ...initial }))
     }),
     {
       name: 'challenge-app-v1',
       storage: createJSONStorage(() => localStorage),
-      version: 1,
+      version: 2,
+      // Version 2: Ziele für Ballaststoffe, Zucker, gesättigte Fette und Salz.
+      // Automatische Ziele werden mit den neuen, persönlicheren Formeln neu berechnet.
+      migrate: (persisted, version) => {
+        const s = upgrade(persisted as DataState);
+        return version < 2 && s.autoGoals && s.profile ? { ...s, goals: calcGoals(s.profile, s.goals) } : s;
+      },
       partialize: (s) => {
         const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, weights, unlocked, settings } = s;
         return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, weights, unlocked, settings };

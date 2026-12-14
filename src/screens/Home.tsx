@@ -4,7 +4,11 @@ import { WaterTank } from '../features/home/WaterTank';
 import { useMemo, useState } from 'react';
 import { DayBars, MacroBar, Sparkline } from '../components/Charts';
 import Counter from '../components/reactbits/Counter';
+import { ExtraNutrients } from '../components/ExtraNutrients';
 import { DayTimeline } from '../features/home/DayTimeline';
+import { ForYou } from '../features/home/ForYou';
+import { GoalCard } from '../features/home/GoalCard';
+import { glassSize, trackedNutrients } from '../lib/nutrients';
 import { addDays, daysBetween, formatLong, greeting, nowTime, todayKey, weekdayShort } from '../lib/date';
 import { fmt1, fmtHoursMin, fmtInt } from '../lib/format';
 import { activeDays, burnedOn, currentStreak, foodsOn, sumFoods, thisWeekStart, totalsByDay, workoutsInWeek } from '../lib/stats';
@@ -60,6 +64,8 @@ export function Home() {
   });
 
   const meal = mealForNow();
+  const glass = glassSize(s.settings);
+  const extras = trackedNutrients(s.settings);
 
   return (
     <div className="screen">
@@ -106,6 +112,7 @@ export function Home() {
           <MacroStat label="Kohlenhydrate" color="var(--carbs)" value={totals.carbs} goal={s.goals.carbs} />
           <MacroStat label="Fett" color="var(--fat)" value={totals.fat} goal={s.goals.fat} />
         </div>
+        <ExtraNutrients list={extras} totals={totals} goals={s.goals} variant="compact" />
       </button>
 
       <div className="quick">
@@ -122,6 +129,8 @@ export function Home() {
           <span>Training</span>
         </button>
       </div>
+
+      <ForYou today={today} meal={meal} />
 
       {/* Tagesverlauf */}
       <section className="section">
@@ -172,10 +181,10 @@ export function Home() {
           <span className="tile-value num">{fmt1(water / 1000)} l</span>
           <span className="tile-sub">von {fmt1(s.goals.waterMl / 1000)} l</span>
           <div className="water-actions">
-            <button className="icon-btn plain" aria-label="250 ml entfernen" onClick={() => s.addWater(today, -250)} disabled={water <= 0}>
+            <button className="icon-btn plain" aria-label={`${glass} ml entfernen`} onClick={() => s.addWater(today, -glass)} disabled={water <= 0}>
               <Minus size={18} />
             </button>
-            <button className="icon-btn accent" aria-label="250 ml hinzufügen" onClick={() => s.addWater(today, 250)}>
+            <button className="icon-btn accent" aria-label={`${glass} ml hinzufügen`} onClick={() => s.addWater(today, glass)}>
               <Plus size={18} />
             </button>
           </div>
@@ -213,6 +222,8 @@ export function Home() {
           {weights.length > 1 && <Sparkline values={weights} color="var(--weight)" height={30} />}
         </button>
       </section>
+
+      <GoalCard />
 
       {/* Woche */}
       <section className="section">

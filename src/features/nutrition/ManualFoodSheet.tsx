@@ -3,8 +3,9 @@ import { Field, NumberInput, Segmented, TextInput, Toggle } from '../../componen
 import { Sheet } from '../../components/Sheet';
 import { nowTime, relativeDay, todayKey } from '../../lib/date';
 import { fmtInt } from '../../lib/format';
+import { EXTRA, trackedNutrients } from '../../lib/nutrients';
 import { scaleNutrients } from '../../lib/openfoodfacts';
-import type { DayKey, FoodEntry, MealType } from '../../lib/types';
+import type { DayKey, ExtraNutrient, FoodEntry, MealType } from '../../lib/types';
 import { useStore } from '../../store/useStore';
 import { useUI } from '../../store/useUI';
 import { MEAL_OPTIONS, MEAL_TO, MEALS } from './meals';
@@ -12,7 +13,8 @@ import { MEAL_OPTIONS, MEAL_TO, MEALS } from './meals';
 type Mode = 'total' | 'per100';
 
 export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayKey; meal: MealType; entry?: FoodEntry }) {
-  const { addFood, updateFood, removeFood, saveLibraryItem } = useStore();
+  const { addFood, updateFood, removeFood, saveLibraryItem, settings } = useStore();
+  const tracked = trackedNutrients(settings);
   const { close, closeAll, toast } = useUI();
   const [mode, setMode] = useState<Mode>('total');
   const [meal, setMeal] = useState<MealType>(entry?.meal ?? initialMeal);
@@ -23,8 +25,14 @@ export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayK
   const [fat, setFat] = useState<number | undefined>(entry?.fat);
   const [grams, setGrams] = useState<number | undefined>(entry?.grams ?? 100);
   const [remember, setRemember] = useState(false);
+  const [extra, setExtra] = useState<Partial<Record<ExtraNutrient, number>>>(() => ({
+    fiber: entry?.fiber,
+    sugar: entry?.sugar,
+    satFat: entry?.satFat,
+    salt: entry?.salt
+  }));
 
-  const per100 = { kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0 };
+  const per100 = { kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0, ...extra };
   const totals = mode === 'per100' ? scaleNutrients(per100, grams ?? 0) : { ...per100, kcal: Math.round(per100.kcal) };
   const valid = (kcal ?? 0) > 0 && (mode === 'total' || (grams ?? 0) > 0);
 
@@ -104,6 +112,16 @@ export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayK
             <NumberInput value={fat} onChange={setFat} unit="g" decimal />
           </Field>
         </div>
+        {tracked.length > 0 && (
+          <div className="grid-2">
+            {tracked.map((n) => (
+              <Field key={n} label={EXTRA[n].short}>
+                <NumberInput value={extra[n]} onChange={(v) => setExtra((x) => ({ ...x, [n]: v }))} unit="g" decimal />
+              </Field>
+            ))}
+          </div>
+        )}
+        {tracked.length > 0 && <p className="hint-text">{tracked.map((n) => EXTRA[n].label).join(', ')}: optional, falls auf der Packung angegeben.</p>}
 
         {mode === 'per100' && valid && (
           <p className="hint-text">

@@ -170,7 +170,7 @@ export const ACHIEVEMENTS: Achievement[] = [
 
   { id: 'sleep-7', title: 'Ausgeschlafen', description: '7 Nächte in Folge dein Schlafziel erreicht.', category: 'body', icon: 'bed', target: 7, unit: 'Nächte', progress: (c) => c.sleepRun },
   { id: 'weigh-10', title: 'Im Blick', description: '10-mal Gewicht eingetragen.', category: 'body', icon: 'balance', target: 10, unit: 'Einträge', progress: (c) => c.weightLogs },
-  { id: 'lose-5', title: 'Minus 5 kg', description: '5 kg seit dem Start verloren.', category: 'body', icon: 'balance', target: 5, unit: 'kg', progress: (c) => c.lost, visible: (c) => c.goal === 'lose' },
+  { id: 'lose-5', title: 'Minus 5 kg', description: '5 kg seit dem Start verloren.', category: 'body', icon: 'balance', target: 5, unit: 'kg', progress: (c) => c.lost, visible: (c) => c.goal === 'lose' || c.goal === 'recomp' },
   { id: 'target', title: 'Zielgewicht erreicht', description: 'Du hast dein Zielgewicht erreicht.', category: 'body', icon: 'trophy', target: 1, progress: (c) => c.targetProgress, visible: (c) => c.hasTarget }
 ];
 

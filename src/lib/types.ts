@@ -1,9 +1,15 @@
 export type Sex = 'male' | 'female';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
-export type GoalType = 'lose' | 'maintain' | 'gain';
+/** recomp: Fett verlieren und gleichzeitig Muskeln aufbauen */
+export type GoalType = 'lose' | 'recomp' | 'maintain' | 'gain';
+export type Experience = 'beginner' | 'intermediate' | 'advanced';
+export type Diet = 'omnivore' | 'vegetarian' | 'vegan';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type CardioType = 'run' | 'walk' | 'bike' | 'swim' | 'hike' | 'other';
 export type ThemePref = 'system' | 'dark' | 'light';
+export type TrainingKind = 'strength' | CardioType;
+/** Nährwerte, die zusätzlich zu den Makros mitgezählt werden können */
+export type ExtraNutrient = 'fiber' | 'sugar' | 'satFat' | 'salt';
 
 /** Datum als lokaler Tag im Format YYYY-MM-DD */
 export type DayKey = string;
@@ -21,6 +27,14 @@ export interface Profile {
   targetWeightKg?: number;
   startWeightKg: number;
   createdAt: string;
+  /** Körperfettanteil in %, optional. Macht Grundumsatz und Protein genauer. */
+  bodyFatPct?: number;
+  experience?: Experience;
+  diet?: Diet;
+  /** Trainings, die die Person gern macht */
+  favorites?: TrainingKind[];
+  /** Gesamtumsatz, aus Essen und Gewichtsverlauf gelernt. Ersetzt die Formel. */
+  tdeeMeasured?: number;
 }
 
 export interface Goals {
@@ -31,6 +45,12 @@ export interface Goals {
   waterMl: number;
   sleepHours: number;
   workoutsPerWeek: number;
+  /** Mindestens so viel Ballaststoffe (g) */
+  fiber: number;
+  /** Höchstens so viel Zucker, gesättigte Fette und Salz (g) */
+  sugar: number;
+  satFat: number;
+  salt: number;
 }
 
 export interface Nutrients {
@@ -81,6 +101,10 @@ export interface FoodEntry {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  satFat?: number;
+  salt?: number;
   createdAt: string;
 }
 
@@ -139,4 +163,10 @@ export interface Settings {
   addExerciseKcal: boolean;
   /** Animationen auch dann zeigen, wenn am iPhone „Bewegung reduzieren“ an ist (fehlt = an) */
   forceMotion?: boolean;
+  /** Welche Nährwerte zusätzlich mitgezählt werden (fehlt = Ballaststoffe und Zucker) */
+  nutrients?: ExtraNutrient[];
+  /** Größe eines Glases Wasser in ml (fehlt = 250) */
+  glassMl?: number;
+  /** Tag, an dem der Hinweis zum gelernten Verbrauch weggetippt wurde */
+  tdeeHintDismissed?: DayKey;
 }

@@ -2,7 +2,8 @@ import { ChevronRight, Download, Info, Upload } from 'lucide-react';
 import { Icon } from '../components/Icon';
 import { useRef, useState } from 'react';
 import { Segmented, Toggle } from '../components/Form';
-import { ACTIVITY, bmr, GOAL, tdee } from '../lib/calc';
+import { ACTIVITY, baseTdee, bmr, bmrFormula, DIET, EXPERIENCE, GOAL, toggleIn } from '../lib/calc';
+import { EXTRA, EXTRA_ORDER, glassSize, trackedNutrients } from '../lib/nutrients';
 import { todayKey } from '../lib/date';
 import { fmt1, fmtInt } from '../lib/format';
 import { useSystemReducedMotion } from '../lib/motionPref';
@@ -16,6 +17,7 @@ export function SettingsScreen() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const systemReduced = useSystemReducedMotion();
+  const tracked = trackedNutrients(s.settings);
   const p = s.profile!;
 
   const exportData = async () => {
@@ -64,8 +66,11 @@ export function SettingsScreen() {
           <span className="row-sub">
             {p.age} Jahre, {p.heightCm} cm, {fmt1(p.weightKg)} kg
           </span>
+          <span className="row-sub wrap">
+            {GOAL[p.goal].short}, {ACTIVITY[p.activity].label.toLowerCase()}
+          </span>
           <span className="row-sub">
-            {GOAL[p.goal].label}, {ACTIVITY[p.activity].label.toLowerCase()}
+            {EXPERIENCE[p.experience ?? 'beginner'].label}, isst {DIET[p.diet ?? 'omnivore'].toLowerCase()}
           </span>
         </span>
         <ChevronRight size={18} className="faint" />
@@ -82,10 +87,51 @@ export function SettingsScreen() {
           <GoalRow label="Wasser" value={`${fmt1(s.goals.waterMl / 1000)} l`} onClick={() => open({ kind: 'goals' })} />
           <GoalRow label="Schlaf" value={`${fmt1(s.goals.sleepHours)} h`} onClick={() => open({ kind: 'goals' })} />
           <GoalRow label="Trainings pro Woche" value={String(s.goals.workoutsPerWeek)} onClick={() => open({ kind: 'goals' })} />
+          {tracked.map((n) => (
+            <GoalRow
+              key={n}
+              label={EXTRA[n].label}
+              value={`${EXTRA[n].kind === 'min' ? 'mind.' : 'max.'} ${EXTRA[n].decimals ? fmt1(s.goals[n]) : fmtInt(s.goals[n])} g`}
+              onClick={() => open({ kind: 'goals' })}
+            />
+          ))}
         </div>
         <p className="hint-text section-note">
-          Grundumsatz {fmtInt(bmr(p))} kcal, Gesamtumsatz {fmtInt(tdee(p))} kcal (Mifflin-St Jeor).
+          Grundumsatz {fmtInt(bmr(p))} kcal ({bmrFormula(p)}), Gesamtumsatz {fmtInt(baseTdee(p))} kcal
+          {p.tdeeMeasured ? ', aus deinen Daten gelernt.' : '.'}
         </p>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Ernährung</h2>
+        </div>
+        <div className="stack">
+          <div>
+            <h3 className="group-label">Zusätzlich mitzählen</h3>
+            <div className="chips wrap">
+              {EXTRA_ORDER.map((n) => (
+                <button
+                  key={n}
+                  className="chip"
+                  aria-pressed={tracked.includes(n)}
+                  onClick={() => s.setSettings({ nutrients: toggleIn(tracked, n) })}
+                >
+                  {EXTRA[n].label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h3 className="group-label">Ein Glas Wasser</h3>
+            <Segmented
+              value={String(glassSize(s.settings))}
+              onChange={(v) => s.setSettings({ glassMl: Number(v) })}
+              options={[200, 250, 330, 500].map((ml) => ({ value: String(ml), label: `${ml} ml` }))}
+              ariaLabel="Glasgröße"
+            />
+          </div>
+        </div>
       </section>
 
       <section className="section">

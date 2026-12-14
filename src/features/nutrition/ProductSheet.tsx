@@ -4,6 +4,7 @@ import { Field, NumberInput, Segmented } from '../../components/Form';
 import { Sheet } from '../../components/Sheet';
 import { nowTime, relativeDay, todayKey } from '../../lib/date';
 import { fmt1, fmtInt } from '../../lib/format';
+import { EXTRA, trackedNutrients } from '../../lib/nutrients';
 import { scaleNutrients } from '../../lib/openfoodfacts';
 import type { DayKey, FoodEntry, FoodItem, MealType } from '../../lib/types';
 import { useStore } from '../../store/useStore';
@@ -23,7 +24,8 @@ export function ProductSheet({
   entry?: FoodEntry;
   scanned?: boolean;
 }) {
-  const { addFood, updateFood, removeFood, saveLibraryItem } = useStore();
+  const { addFood, updateFood, removeFood, saveLibraryItem, settings } = useStore();
+  const extras = trackedNutrients(settings);
   const { closeAll, close, toast } = useUI();
   const unit = item.unit ?? 'g';
   const drink = unit === 'ml';
@@ -115,6 +117,14 @@ export function ProductSheet({
               <i className="dot" style={{ color: 'var(--fat)' }} />
               <span className="num">{fmt1(t.fat)} g</span> Fett
             </span>
+            {extras
+              .filter((n) => t[n] !== undefined)
+              .map((n) => (
+                <span key={n}>
+                  <i className="dot" style={{ color: EXTRA[n].color }} />
+                  <span className="num">{fmt1(t[n]!)} g</span> {EXTRA[n].short}
+                </span>
+              ))}
           </div>
         </div>
 

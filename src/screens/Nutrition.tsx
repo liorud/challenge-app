@@ -1,8 +1,11 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ExtraNutrients } from '../components/ExtraNutrients';
+import { glassSize, trackedNutrients } from '../lib/nutrients';
+import { listNames, previousMeal } from '../lib/suggest';
 import { Icon } from '../components/Icon';
 import { useMemo, useState } from 'react';
 import { DayBars } from '../components/Charts';
-import { MEALS } from '../features/nutrition/meals';
+import { MEAL_TO, MEALS } from '../features/nutrition/meals';
 import { addDays, formatLong, relativeDay, todayKey, weekdayShort } from '../lib/date';
 import { fmt1, fmtInt } from '../lib/format';
 import { burnedOn, foodsOn, sumFoods, totalsByDay } from '../lib/stats';
@@ -13,7 +16,7 @@ import { mealForNow } from './Home';
 
 export function Nutrition() {
   const s = useStore();
-  const open = useUI((u) => u.open);
+  const { open, toast } = useUI();
   const today = todayKey();
   const [date, setDate] = useState(today);
 
@@ -23,8 +26,10 @@ export function Nutrition() {
   const budget = s.goals.kcal + (s.settings.addExerciseKcal ? burned : 0);
   const remaining = budget - totals.kcal;
   const water = s.water[date] ?? 0;
-  const glasses = Math.max(1, Math.round(s.goals.waterMl / 250));
-  const filled = Math.floor(water / 250);
+  const glass = glassSize(s.settings);
+  const glasses = Math.max(1, Math.round(s.goals.waterMl / glass));
+  const filled = Math.floor(water / glass);
+  const extras = trackedNutrients(s.settings);
 
   const byDay = useMemo(() => totalsByDay(s.foods), [s.foods]);
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -81,6 +86,7 @@ export function Nutrition() {
           <MacroRow label="Kohlenhydrate" color="var(--carbs)" value={totals.carbs} goal={s.goals.carbs} />
           <MacroRow label="Fett" color="var(--fat)" value={totals.fat} goal={s.goals.fat} />
         </div>
+        <ExtraNutrients list={extras} totals={totals} goals={s.goals} variant="rows" />
         {burned > 0 && (
           <p className="hint-text">
             Training: <span className="num">{fmtInt(burned)}</span> kcal verbrannt
@@ -105,19 +111,20 @@ export function Nutrition() {
               key={i}
               className={`glass-cup ${i < filled ? 'on' : ''}`}
               aria-label={i < filled ? `Glas ${i + 1} entfernen` : `Glas ${i + 1} trinken`}
-              onClick={() => s.addWater(date, (i < filled ? i * 250 : (i + 1) * 250) - water)}
+              onClick={() => s.addWater(date, (i < filled ? i * glass : (i + 1) * glass) - water)}
             >
               <span />
             </button>
           ))}
         </div>
-        <p className="hint-text">Ein Glas entspricht 250 ml.</p>
+        <p className="hint-text">Ein Glas entspricht {glass} ml. Die Größe stellst du in den Einstellungen ein.</p>
       </div>
 
       {/* Mahlzeiten */}
       {MEALS.map((m) => {
         const list = foods.filter((f) => f.meal === m.id);
         const kcal = list.reduce((a, f) => a + f.kcal, 0);
+        const prev = list.length ? null : previousMeal(s.foods, m.id, date);
         return (
           <section key={m.id} className="section meal">
             <div className="section-head">
@@ -138,6 +145,25 @@ export function Nutrition() {
                   <span className="row-end num">{fmtInt(f.kcal)}</span>
                 </button>
               ))}
+              {prev && (
+                <button
+                  className="row add-row"
+                  onClick={() => {
+                    s.copyFoods(prev.entries, date, m.id);
+                    toast({ title: `${MEAL_TO[m.id]} hinzugefügt`, body: listNames(prev.entries) });
+                  }}
+                >
+                  <span className="row-icon add">
+                    <Icon name="repeat" size={17} />
+                  </span>
+                  <span className="row-main">
+                    <span className="row-title">Wie {relativeDay(prev.date).toLowerCase()}</span>
+                    <span className="row-sub">
+                      {listNames(prev.entries)}, {fmtInt(prev.entries.reduce((a, f) => a + f.kcal, 0))} kcal
+                    </span>
+                  </span>
+                </button>
+              )}
               <button className="row add-row" onClick={() => open({ kind: 'food-add', date, meal: m.id })}>
                 <span className="row-icon add">
                   <Plus size={18} />

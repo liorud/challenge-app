@@ -7,6 +7,7 @@ import { strengthKcal } from '../../lib/calc';
 import { minutesToTime, nowTime, relativeDay, timeToMinutes, todayKey, uid } from '../../lib/date';
 import { EXERCISE_GROUPS } from '../../lib/exercises';
 import { fmt1, fmtInt } from '../../lib/format';
+import { progressSets } from '../../lib/progression';
 import { lastExercise } from '../../lib/stats';
 import type { StrengthExercise, StrengthSet, StrengthWorkout } from '../../lib/types';
 import { useStore } from '../../store/useStore';
@@ -14,6 +15,13 @@ import { useUI } from '../../store/useUI';
 
 const copyExercises = (ex: StrengthExercise[], keepDone: boolean): StrengthExercise[] =>
   ex.map((e) => ({ id: uid(), name: e.name, sets: e.sets.map((s) => ({ ...s, id: uid(), done: keepDone ? s.done : false })) }));
+
+/** Sätze fürs neue Training: vom letzten Mal, mit der vorgeschlagenen Steigerung */
+const nextSets = (history: StrengthWorkout[], name: string, fallback?: StrengthSet[]): StrengthSet[] => {
+  const prev = lastExercise(history, name);
+  const base = prev ? progressSets(prev.sets).sets : fallback?.map((s) => ({ reps: s.reps, weight: s.weight }));
+  return (base ?? [10, 10, 10].map((reps) => ({ reps, weight: 0 }))).map((s) => ({ id: uid(), reps: s.reps, weight: s.weight, done: false }));
+};
 
 export function StrengthSheet({ workout, template }: { workout?: StrengthWorkout; template?: StrengthWorkout }) {
   const { saveStrength, removeStrength, strength, profile, customExercises, addCustomExercise } = useStore();
@@ -24,7 +32,11 @@ export function StrengthSheet({ workout, template }: { workout?: StrengthWorkout
   const [time, setTime] = useState<string | null>(workout?.time ?? null);
   const [duration, setDuration] = useState<number | undefined>(workout?.durationMin ?? template?.durationMin ?? 60);
   const [exercises, setExercises] = useState<StrengthExercise[]>(() =>
-    workout ? copyExercises(workout.exercises, true) : template ? copyExercises(template.exercises, false) : []
+    workout
+      ? copyExercises(workout.exercises, true)
+      : template
+        ? template.exercises.map((e) => ({ id: uid(), name: e.name, sets: nextSets(strength, e.name, e.sets) }))
+        : []
   );
   const [picking, setPicking] = useState(false);
 
@@ -58,11 +70,8 @@ export function StrengthSheet({ workout, template }: { workout?: StrengthWorkout
     setExercises((xs) => xs.map((e) => (e.id === exId ? { ...e, sets: e.sets.filter((s) => s.id !== setId) } : e)));
 
   const addExercise = (exName: string) => {
-    const prev = lastExercise(strength, exName, workout?.id);
-    const sets: StrengthSet[] = prev
-      ? prev.sets.map((s) => ({ id: uid(), reps: s.reps, weight: s.weight, done: false }))
-      : [1, 2, 3].map(() => ({ id: uid(), reps: 10, weight: 0, done: false }));
-    setExercises((xs) => [...xs, { id: uid(), name: exName, sets }]);
+    const history = workout ? strength.filter((w) => w.id !== workout.id) : strength;
+    setExercises((xs) => [...xs, { id: uid(), name: exName, sets: nextSets(history, exName) }]);
     setPicking(false);
   };
 
@@ -162,6 +171,7 @@ export function StrengthSheet({ workout, template }: { workout?: StrengthWorkout
 
         {exercises.map((e) => {
           const prev = lastExercise(strength, e.name, workout?.id);
+          const hint = !workout && prev ? progressSets(prev.sets).hint : null;
           return (
             <div key={e.id} className="exercise glass">
               <div className="exercise-head">
@@ -172,6 +182,7 @@ export function StrengthSheet({ workout, template }: { workout?: StrengthWorkout
                       Letztes Mal ({relativeDay(prev.date).toLowerCase()}): {prev.sets.map((s) => `${s.reps}×${fmt1(s.weight)}`).join(', ')} kg
                     </p>
                   )}
+                  {hint && <p className="exercise-next">Heute vorgeschlagen: {hint}</p>}
                 </div>
                 <button className="icon-btn" aria-label={`${e.name} entfernen`} onClick={() => setExercises((xs) => xs.filter((x) => x.id !== e.id))}>
                   <Icon name="trash-bin" size={18} />

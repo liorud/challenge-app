@@ -10,22 +10,33 @@ import { CardioIcon } from './CardioIcon';
 
 export function FitnessAddSheet() {
   const strength = useStore((s) => s.strength);
+  const favorites = useStore((s) => s.profile?.favorites ?? []);
   const { close, replace } = useUI();
   const templates = strength.slice(0, 4);
+  // Lieblingstrainings zuerst, Krafttraining oben, wenn es dazugehört
+  const cardioTypes = (Object.keys(CARDIO) as CardioType[]).sort(
+    (a, b) => Number(favorites.includes(b)) - Number(favorites.includes(a))
+  );
+  const strengthFirst = favorites.includes('strength');
 
-  return (
-    <Sheet title="Training eintragen" onClose={close}>
-      <div className="stack">
-        <h3 className="group-label">Cardio</h3>
-        <div className="cardio-grid">
-          {(Object.keys(CARDIO) as CardioType[]).map((t) => (
+  const cardio = (
+    <>
+      <h3 className="group-label">Cardio</h3>
+      <div className="cardio-grid">
+        {cardioTypes.map((t) => (
             <button key={t} className="cardio-pick glass" onClick={() => replace({ kind: 'cardio', type: t })}>
               <CardioIcon type={t} size={24} />
               <span>{CARDIO[t].label}</span>
             </button>
           ))}
-        </div>
+      </div>
+    </>
+  );
 
+  return (
+    <Sheet title="Training eintragen" onClose={close}>
+      <div className="stack">
+        {!strengthFirst && cardio}
         <h3 className="group-label">Kraft</h3>
         <div className="list glass">
           <button className="row" onClick={() => replace({ kind: 'strength' })}>
@@ -53,6 +64,7 @@ export function FitnessAddSheet() {
             </button>
           ))}
         </div>
+        {strengthFirst && cardio}
       </div>
     </Sheet>
   );

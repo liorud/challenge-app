@@ -136,12 +136,20 @@ export async function searchProducts(query: string, signal?: AbortSignal): Promi
   }
 }
 
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Nährwerte für eine Menge. Ballaststoffe, Zucker usw. nur, wenn das Produkt sie angibt. */
 export const scaleNutrients = (per100: Nutrients, grams: number) => {
   const f = grams / 100;
+  const opt = (v: number | undefined, round: (n: number) => number) => (v === undefined ? undefined : round(v * f));
   return {
     kcal: Math.round(per100.kcal * f),
     protein: r1(per100.protein * f),
     carbs: r1(per100.carbs * f),
-    fat: r1(per100.fat * f)
+    fat: r1(per100.fat * f),
+    fiber: opt(per100.fiber, r1),
+    sugar: opt(per100.sugar, r1),
+    satFat: opt(per100.satFat, r1),
+    salt: opt(per100.salt, r2)
   };
 };

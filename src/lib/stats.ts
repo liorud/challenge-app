@@ -8,27 +8,34 @@ export interface Totals {
   protein: number;
   carbs: number;
   fat: number;
+  fiber: number;
+  sugar: number;
+  satFat: number;
+  salt: number;
 }
 
-export const emptyTotals = (): Totals => ({ kcal: 0, protein: 0, carbs: 0, fat: 0 });
+export const emptyTotals = (): Totals => ({ kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, satFat: 0, salt: 0 });
 
-export const sumFoods = (foods: FoodEntry[]): Totals =>
-  foods.reduce(
-    (t, f) => ({ kcal: t.kcal + f.kcal, protein: t.protein + f.protein, carbs: t.carbs + f.carbs, fat: t.fat + f.fat }),
-    emptyTotals()
-  );
+const addTo = (t: Totals, f: FoodEntry) => {
+  t.kcal += f.kcal;
+  t.protein += f.protein;
+  t.carbs += f.carbs;
+  t.fat += f.fat;
+  t.fiber += f.fiber ?? 0;
+  t.sugar += f.sugar ?? 0;
+  t.satFat += f.satFat ?? 0;
+  t.salt += f.salt ?? 0;
+  return t;
+};
+
+export const sumFoods = (foods: FoodEntry[]): Totals => foods.reduce(addTo, emptyTotals());
 
 export const foodsOn = (foods: FoodEntry[], date: DayKey) => foods.filter((f) => f.date === date);
 
 export const totalsByDay = (foods: FoodEntry[]) => {
   const map = new Map<DayKey, Totals>();
   for (const f of foods) {
-    const t = map.get(f.date) ?? emptyTotals();
-    t.kcal += f.kcal;
-    t.protein += f.protein;
-    t.carbs += f.carbs;
-    t.fat += f.fat;
-    map.set(f.date, t);
+    map.set(f.date, addTo(map.get(f.date) ?? emptyTotals(), f));
   }
   return map;
 };
