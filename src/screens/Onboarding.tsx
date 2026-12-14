@@ -98,7 +98,7 @@ export function Onboarding() {
           >
             {step === 0 && (
               <>
-                <img src="/pwa-192x192.png" alt="" className="onb-logo" />
+                <img src={`${import.meta.env.BASE_URL}pwa-192x192.png`} alt="" className="onb-logo" />
                 <h1 className="onb-title">Schön, dass du da bist.</h1>
                 <p className="onb-lead">
                   Ein paar Angaben zu dir, dann berechnet die App deinen Kalorienbedarf, deine Makros und dein Wasserziel.
