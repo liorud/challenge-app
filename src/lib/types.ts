@@ -1,0 +1,134 @@
+export type Sex = 'male' | 'female';
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
+export type GoalType = 'lose' | 'maintain' | 'gain';
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type CardioType = 'run' | 'walk' | 'bike' | 'swim' | 'hike' | 'other';
+export type ThemePref = 'system' | 'dark' | 'light';
+
+/** Datum als lokaler Tag im Format YYYY-MM-DD */
+export type DayKey = string;
+
+export interface Profile {
+  name: string;
+  sex: Sex;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  activity: ActivityLevel;
+  goal: GoalType;
+  /** kg pro Woche, nur bei Abnehmen / Zunehmen */
+  pace: number;
+  targetWeightKg?: number;
+  startWeightKg: number;
+  createdAt: string;
+}
+
+export interface Goals {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  waterMl: number;
+  sleepHours: number;
+  workoutsPerWeek: number;
+}
+
+export interface Nutrients {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  sugar?: number;
+  fiber?: number;
+  salt?: number;
+  satFat?: number;
+}
+
+export interface FoodItem {
+  id: string;
+  name: string;
+  brand?: string;
+  barcode?: string;
+  imageUrl?: string;
+  per100: Nutrients;
+  servingG?: number;
+  source: 'off' | 'custom';
+  uses: number;
+  lastUsed: string;
+}
+
+export interface FoodEntry {
+  id: string;
+  date: DayKey;
+  time: string;
+  meal: MealType;
+  name: string;
+  brand?: string;
+  /** Menge in Gramm, falls bekannt */
+  grams?: number;
+  /** Referenz auf ein gespeichertes Lebensmittel (für Bearbeitung) */
+  itemId?: string;
+  barcode?: string;
+  /** Per Kamera gescannt (für Erfolge) */
+  scanned?: boolean;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  createdAt: string;
+}
+
+export interface CardioEntry {
+  id: string;
+  date: DayKey;
+  time: string;
+  type: CardioType;
+  distanceKm?: number;
+  durationMin: number;
+  kcal: number;
+  feel?: number;
+  note?: string;
+}
+
+export interface StrengthSet {
+  id: string;
+  reps: number;
+  weight: number;
+  done: boolean;
+}
+
+export interface StrengthExercise {
+  id: string;
+  name: string;
+  sets: StrengthSet[];
+}
+
+export interface StrengthWorkout {
+  id: string;
+  date: DayKey;
+  time: string;
+  name: string;
+  durationMin: number;
+  exercises: StrengthExercise[];
+  kcal: number;
+  note?: string;
+}
+
+export interface SleepEntry {
+  /** Tag, an dem du aufgewacht bist */
+  date: DayKey;
+  bedtime: string;
+  wake: string;
+  hours: number;
+  quality: number;
+}
+
+export interface WeightEntry {
+  date: DayKey;
+  kg: number;
+}
+
+export interface Settings {
+  theme: ThemePref;
+  addExerciseKcal: boolean;
+}

@@ -1,0 +1,198 @@
+import { ChevronRight, Download, Info, Upload } from 'lucide-react';
+import { Icon } from '../components/Icon';
+import { useRef, useState } from 'react';
+import { Segmented, Toggle } from '../components/Form';
+import { ACTIVITY, bmr, GOAL, tdee } from '../lib/calc';
+import { todayKey } from '../lib/date';
+import { fmt1, fmtInt } from '../lib/format';
+import type { ThemePref } from '../lib/types';
+import { exportableState, useStore, type DataState } from '../store/useStore';
+import { useUI } from '../store/useUI';
+
+export function SettingsScreen() {
+  const s = useStore();
+  const { open, toast } = useUI();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const p = s.profile!;
+
+  const exportData = async () => {
+    const json = JSON.stringify({ app: 'challenge', version: 1, exportedAt: new Date().toISOString(), data: exportableState() }, null, 2);
+    const name = `challenge-backup-${todayKey()}.json`;
+    const file = new File([json], name, { type: 'application/json' });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Challenge Backup' });
+        return;
+      }
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast({ title: 'Backup exportiert' });
+  };
+
+  const importData = async (f: File) => {
+    try {
+      const parsed = JSON.parse(await f.text());
+      const data = (parsed.data ?? parsed) as Partial<DataState>;
+      if (!data || typeof data !== 'object' || !('foods' in data || 'profile' in data)) throw new Error('format');
+      s.importData(data);
+      toast({ title: 'Backup importiert', body: 'Alle Daten wurden wiederhergestellt.' });
+    } catch {
+      toast({ tone: 'error', title: 'Import fehlgeschlagen', body: 'Die Datei ist kein gültiges Backup dieser App.' });
+    }
+  };
+
+  return (
+    <div className="screen">
+      <header className="screen-head">
+        <h1 className="large-title">Einstellungen</h1>
+      </header>
+
+      <button className="profile-card glass card" onClick={() => open({ kind: 'profile' })}>
+        <span className="avatar">{p.name.slice(0, 1).toUpperCase()}</span>
+        <span className="row-main">
+          <span className="profile-name">{p.name}</span>
+          <span className="row-sub">
+            {p.age} Jahre, {p.heightCm} cm, {fmt1(p.weightKg)} kg
+          </span>
+          <span className="row-sub">
+            {GOAL[p.goal].label}, {ACTIVITY[p.activity].label.toLowerCase()}
+          </span>
+        </span>
+        <ChevronRight size={18} className="faint" />
+      </button>
+
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Ziele</h2>
+          <span className="muted">{s.autoGoals ? 'Automatisch' : 'Manuell'}</span>
+        </div>
+        <div className="list glass">
+          <GoalRow label="Kalorien" value={`${fmtInt(s.goals.kcal)} kcal`} onClick={() => open({ kind: 'goals' })} />
+          <GoalRow label="Makros" value={`${fmtInt(s.goals.protein)} P, ${fmtInt(s.goals.carbs)} K, ${fmtInt(s.goals.fat)} F`} onClick={() => open({ kind: 'goals' })} />
+          <GoalRow label="Wasser" value={`${fmt1(s.goals.waterMl / 1000)} l`} onClick={() => open({ kind: 'goals' })} />
+          <GoalRow label="Schlaf" value={`${fmt1(s.goals.sleepHours)} h`} onClick={() => open({ kind: 'goals' })} />
+          <GoalRow label="Trainings pro Woche" value={String(s.goals.workoutsPerWeek)} onClick={() => open({ kind: 'goals' })} />
+        </div>
+        <p className="hint-text section-note">
+          Grundumsatz {fmtInt(bmr(p))} kcal, Gesamtumsatz {fmtInt(tdee(p))} kcal (Mifflin-St Jeor).
+        </p>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Darstellung</h2>
+        </div>
+        <Segmented<ThemePref>
+          value={s.settings.theme}
+          onChange={(theme) => s.setSettings({ theme })}
+          options={[
+            { value: 'system', label: <><Icon name="system" size={16} /> System</> },
+            { value: 'light', label: <><Icon name="sun" size={16} /> Hell</> },
+            { value: 'dark', label: <><Icon name="moon" size={16} /> Dunkel</> }
+          ]}
+          ariaLabel="Erscheinungsbild"
+        />
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Training</h2>
+        </div>
+        <div className="list glass">
+          <div className="row">
+            <span className="row-main">
+              <span className="row-title">Trainingskalorien addieren</span>
+              <span className="row-sub wrap">Eingetragenes Training erhöht dein Tagesziel. Nur einschalten, wenn dein Aktivitätslevel „Kaum aktiv“ ist, sonst zählt dein Training doppelt.</span>
+            </span>
+            <Toggle checked={s.settings.addExerciseKcal} onChange={(v) => s.setSettings({ addExerciseKcal: v })} label="Trainingskalorien addieren" />
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Daten</h2>
+        </div>
+        <div className="list glass">
+          <button className="row" onClick={exportData}>
+            <span className="row-icon">
+              <Download size={18} />
+            </span>
+            <span className="row-main">
+              <span className="row-title">Backup exportieren</span>
+              <span className="row-sub">Als JSON-Datei sichern</span>
+            </span>
+          </button>
+          <button className="row" onClick={() => fileRef.current?.click()}>
+            <span className="row-icon">
+              <Upload size={18} />
+            </span>
+            <span className="row-main">
+              <span className="row-title">Backup importieren</span>
+              <span className="row-sub">Ersetzt alle aktuellen Daten</span>
+            </span>
+          </button>
+          <button
+            className="row danger-row"
+            onClick={() => {
+              if (!confirmReset) {
+                setConfirmReset(true);
+                setTimeout(() => setConfirmReset(false), 4000);
+                return;
+              }
+              s.resetAll();
+              useUI.getState().setTab('home');
+            }}
+          >
+            <span className="row-icon">
+              <Icon name="trash-bin" size={18} />
+            </span>
+            <span className="row-main">
+              <span className="row-title">{confirmReset ? 'Nochmal tippen zum Löschen' : 'Alle Daten löschen'}</span>
+              <span className="row-sub">Kann nicht rückgängig gemacht werden</span>
+            </span>
+          </button>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) importData(f);
+            e.target.value = '';
+          }}
+        />
+      </section>
+
+      <section className="section about">
+        <Info size={16} />
+        <p>
+          Alle Daten bleiben auf diesem Gerät. Nur Barcodes und Suchbegriffe gehen an Open Food Facts, die offene Datenbank für
+          Nährwerte. Kalorien- und Bedarfswerte sind Schätzungen und ersetzen keine ärztliche Beratung.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function GoalRow({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
+  return (
+    <button className="row" onClick={onClick}>
+      <span className="row-main">
+        <span className="row-title">{label}</span>
+      </span>
+      <span className="row-end num">{value}</span>
+      <ChevronRight size={18} className="faint" />
+    </button>
+  );
+}

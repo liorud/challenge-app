@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>30-Tage-Challenge · Training & Ernährung</title>
+<style>
+:root{
+ --bg:#0b1220;--panel:#131f32;--panel2:#192941;--line:#2b3d58;--text:#eef4fb;
+ --muted:#9aabc0;--accent:#79e0b0;--accent2:#91b8ff;--warning:#f2c879;
+ --danger:#ff8c8c;--radius:18px;--shadow:0 12px 35px #0003;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 20% 0%,#1b2b45 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.app{max-width:1180px;margin:auto;padding:28px 20px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),#6ba9ff);display:grid;place-items:center;color:#0c1a20;font-weight:900;font-size:20px}
+.brand small,.muted{color:var(--muted)}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(25px,4vw,36px);margin-bottom:4px;letter-spacing:-.7px}h2{font-size:20px;margin-bottom:5px}h3{font-size:15px;margin-bottom:8px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 13px;border-radius:11px;font-weight:650}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#092016}.btn:hover{filter:brightness(1.08)}
+.tabs{display:flex;gap:7px;overflow:auto;padding:5px 0 15px;margin-bottom:6px}
+.tab{white-space:nowrap;border:1px solid transparent;background:transparent;color:var(--muted);padding:10px 14px;border-radius:11px;font-weight:650}
+.tab.active{background:#1b2d45;border-color:#344b69;color:var(--text)}
+.hero,.panel{background:linear-gradient(145deg,#17263b,#121e30);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.hero{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:center;margin-bottom:16px}
+.hero p{color:var(--muted);margin:7px 0 13px}.date-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.pill{display:inline-flex;padding:5px 10px;border-radius:99px;background:#24473d;color:#b9f5d6;font-size:12px;font-weight:700}
+.progress-wrap{background:#293b54;border-radius:99px;height:10px;overflow:hidden}.progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),#a1edc8);transition:width .2s}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#101b2c;border:1px solid #2a3d58;border-radius:14px;padding:13px}.stat strong{font-size:24px;display:block}.stat span{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.panel{margin-bottom:14px}.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:15px}.panel-head p{margin:0;color:var(--muted);font-size:13px}
+.field{display:flex;flex-direction:column;gap:5px}.field label,.field-label{font-size:12px;color:var(--muted);font-weight:650}
+input[type=date],input[type=text],input[type=number],select,textarea{width:100%;background:#0d1929;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 11px;outline:none}
+textarea{min-height:84px;resize:vertical}input:focus,select:focus,textarea:focus{border-color:var(--accent2)}
+.check-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.check{display:flex;align-items:flex-start;gap:9px;background:#101b2c;border:1px solid #293c56;border-radius:12px;padding:11px;color:#dce7f3}
+.check input{accent-color:var(--accent);width:17px;height:17px;margin:2px 0 0;flex:none}.check span{font-size:13px}
+.day-card{background:#101b2c;border:1px solid #2a3c55;border-radius:14px;padding:13px;min-width:0}
+.day-card.today{border-color:var(--accent2);box-shadow:inset 0 0 0 1px #91b8ff33}
+.day-top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:9px}.day-top strong{font-size:14px}
+.day-card select{padding:8px;font-size:13px;margin:5px 0}
+.day-card .check{padding:7px 0;background:none;border:0}
+.tag{font-size:11px;color:var(--accent);font-weight:700}
+.exercise{padding:13px 0;border-bottom:1px solid var(--line)}.exercise:last-child{border:0}.exercise b{display:block}.exercise small{color:var(--muted)}
+.exercise-meta{color:var(--accent);font-size:12px;font-weight:700;margin:3px 0}
+.two-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.inline-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.notice{border:1px solid #665637;background:#322b1c;color:#f5dca6;border-radius:12px;padding:12px;font-size:13px}
+.food-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.food{background:#101b2c;border:1px solid #2a3c55;border-radius:13px;padding:13px}.food b{display:block;margin-bottom:5px}.food p{font-size:12px;color:var(--muted);margin:0}
+.hidden{display:none!important}.small{font-size:12px;color:var(--muted)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:18px 4px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#d9f8e9;color:#10271d;padding:10px 15px;border-radius:12px;font-weight:700;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.food-grid{grid-template-columns:1fr 1fr}.stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:480px){.app{padding:18px 12px 45px}.hero,.panel{padding:15px}.check-list{grid-template-columns:1fr}.food-grid{grid-template-columns:1fr}.stat{padding:10px}.stat strong{font-size:20px}header{align-items:flex-start}.top-actions{justify-content:flex-end}}
+@media print{body{background:white;color:#111}.tabs,.top-actions,.btn{display:none!important}.panel,.hero{box-shadow:none;background:white;color:#111;border:1px solid #aaa}.muted,.small{color:#555}.view{display:block!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="brand"><div class="logo">30</div><div><h1>Deine Challenge</h1><small>Training · Ernährung · Fortschritt</small></div></div>
+ <div class="top-actions">
+  <button class="btn" onclick="exportData()">Daten exportieren</button>
+  <button class="btn" onclick="document.getElementById('importFile').click()">Importieren</button>
+  <input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)">
+ </div>
+</header>
+<nav class="tabs" aria-label="Bereiche">
+ <button class="tab active" data-tab="dashboard">Übersicht</button>
+ <button class="tab" data-tab="calendar">Kalender</button>
+ <button class="tab" data-tab="training">Training</button>
+ <button class="tab" data-tab="nutrition">Ernährung</button>
+ <button class="tab" data-tab="progress">Fortschritt</button>
+</nav>
+
+<section id="dashboard" class="view">
+ <div class="hero">
+  <div>
+   <span class="pill">DEIN 30-TAGE-PLAN</span>
+   <h2 style="font-size:25px;margin-top:12px">Konstant bleiben – flexibel planen.</h2>
+   <p>Kein perfekter Tag nötig. Passe Einheiten an deinen Alltag an, hake ab, was du geschafft hast, und mach entspannt weiter.</p>
+   <div class="date-row"><div class="field"><label for="startDate">Challenge-Start</label><input id="startDate" type="date" value="2026-12-15"></div><button class="btn primary" onclick="applyStart()">Datum übernehmen</button></div>
+   <p class="small" id="dateRange" style="margin-top:9px"></p>
+  </div>
+  <div>
+   <div class="stats">
+    <div class="stat"><strong id="doneCount">0/30</strong><span>Tage markiert</span></div>
+    <div class="stat"><strong id="trainCount">0</strong><span>Trainingseinheiten</span></div>
+    <div class="stat"><strong id="foodCount">0</strong><span>Ernährungstage</span></div>
+   </div>
+   <div style="margin-top:15px"><div class="day-top"><span class="small">Gesamtfortschritt</span><b id="percent">0%</b></div><div class="progress-wrap"><div class="progress-fill" id="mainProgress"></div></div></div>
+  </div>
+ </div>
+ <div class="grid">
+  <section class="panel">
+   <div class="panel-head"><div><h2>Heute im Blick</h2><p id="todayDate"></p></div><span class="tag" id="todayType">Noch offen</span></div>
+   <div class="field"><label for="todaySelect">Welcher Challenge-Tag?</label><select id="todaySelect" onchange="selectDay(this.value)"></select></div>
+   <div id="todaySummary" style="margin-top:12px"></div>
+   <div class="inline-actions"><button class="btn primary" onclick="goTab('calendar')">Kalender öffnen</button><button class="btn" onclick="goTab('nutrition')">Ernährung abhaken</button></div>
+  </section>
+  <section class="panel">
+   <h2>Deine Wochenstruktur</h2><p class="small">Das ist nur ein Vorschlag. Du kannst jeden Tag im Kalender ändern.</p>
+   <div class="check-list" style="grid-template-columns:1fr">
+    <div class="check"><span>**Montag** · Kraft A</span></div><div class="check"><span>Dienstag · Lockerer Lauf</span></div>
+    <div class="check"><span>Mittwoch · Kraft B</span></div><div class="check"><span>Donnerstag · Erholung</span></div>
+    <div class="check"><span>Freitag · Kraft A/B im Wechsel</span></div><div class="check"><span>Samstag · Lockerer Lauf</span></div>
+    <div class="check"><span>Sonntag · Ruhetag</span></div>
+   </div>
+  </section>
+ </div>
+ <section class="panel"><div class="panel-head"><div><h2>Kurze Tages-Checkliste</h2><p>Für den ausgewählten Tag – Änderungen werden automatisch gespeichert.</p></div></div><div id="dashChecks" class="check-list"></div></section>
+</section>
+
+<section id="calendar" class="view hidden">
+ <section class="panel">
+  <div class="panel-head"><div><h2>Dein 30-Tage-Kalender</h2><p>Wähle für jeden Tag, was realistisch ist. Verschiebe Einheiten einfach per Auswahl.</p></div><button class="btn" onclick="resetSchedule()">Wochenvorschlag laden</button></div>
+  <div id="calendarGrid" class="grid"></div>
+ </section>
+</section>
+
+<section id="training" class="view hidden">
+ <div class="grid">
+  <section class="panel">
+   <h2>Krafttraining A</h2><p class="small">Etwa 35–45 Minuten inklusive Aufwärmen. Starte kontrolliert und mit leichtem Gewicht.</p>
+   <div class="exercise"><b>Goblet Squat</b><div class="exercise-meta">2 Sätze · 8–12 Wiederholungen</div><small>Kurzhantel vor der Brust, kontrollierte Kniebeuge.</small></div>
+   <div class="exercise"><b>Kurzhantel-Floor-Press</b><div class="exercise-meta">2 Sätze · 8–12 Wiederholungen</div><small>Auf dem Rücken am Boden drücken, kontrolliert absenken.</small></div>
+   <div class="exercise"><b>Einarmiges Rudern</b><div class="exercise-meta">2 Sätze · 8–12 je Seite</div><small>Abstützen und den Rücken ruhig halten.</small></div>
+   <div class="exercise"><b>Rumänisches Kreuzheben</b><div class="exercise-meta">2 Sätze · 8–12 Wiederholungen</div><small>Hüfte nach hinten schieben, Rücken neutral halten.</small></div>
+   <div class="exercise"><b>Plank</b><div class="exercise-meta">2 × 15–30 Sekunden</div><small>Beenden, bevor die Haltung nachlässt.</small></div>
+  </section>
+  <section class="panel">
+   <h2>Krafttraining B</h2><p class="small">Etwa 35–45 Minuten. Qualität und saubere Technik gehen vor Gewicht.</p>
+   <div class="exercise"><b>Rückwärts-Ausfallschritte</b><div class="exercise-meta">2 Sätze · 8–10 je Bein</div><small>Erst ohne Gewicht und mit sicherer Balance.</small></div>
+   <div class="exercise"><b>Schulterdrücken</b><div class="exercise-meta">2 Sätze · 8–12 Wiederholungen</div><small>Leicht starten und nicht ins Hohlkreuz gehen.</small></div>
+   <div class="exercise"><b>Einarmiges Rudern</b><div class="exercise-meta">2 Sätze · 8–12 je Seite</div><small>Ruhige Bewegung, kontrolliert absenken.</small></div>
+   <div class="exercise"><b>Glute Bridge</b><div class="exercise-meta">2 Sätze · 10–15 Wiederholungen</div><small>Oben kurz halten, nicht überstrecken.</small></div>
+   <div class="exercise"><b>Bird Dog</b><div class="exercise-meta">2 Sätze · 8 je Seite</div><small>Gegenüberliegenden Arm und Bein langsam strecken.</small></div>
+  </section>
+ </div>
+ <section class="panel">
+  <h2>Laufen & Erholung</h2>
+  <div class="grid">
+   <div><h3>Lockerer Lauf</h3><p class="small">Zunächst etwa 20–30 Minuten in einem Tempo, bei dem du noch in ganzen Sätzen sprechen kannst. 5 Minuten locker gehen zum Aufwärmen und danach auslaufen. Bei Bedarf Geh-Lauf-Wechsel.</p></div>
+   <div><h3>Erholung</h3><p class="small">Spaziergang, lockere Mobilität oder vollständiger Ruhetag. Ein Ruhetag zählt genauso. Verpasste Einheiten nicht doppeln.</p></div>
+  </div>
+  <div class="notice">Bei Müdigkeit, Schmerzen oder Krankheit anpassen oder pausieren. Bei stechenden Schmerzen, Schwindel oder ungewöhnlichem Unwohlsein abbrechen und eine erwachsene Vertrauensperson informieren. Neue Übungen am besten mit qualifiziertem Technik-Feedback lernen.</div>
+ </section>
+ <section class="panel">
+  <div class="panel-head"><div><h2>Training dokumentieren</h2><p>Wähle den Tag und notiere kurz, was du gemacht hast.</p></div></div>
+  <div class="two-fields">
+   <div class="field"><label for="logDay">Challenge-Tag</label><select id="logDay"></select></div>
+   <div class="field"><label for="logType">Einheit</label><select id="logType"><option>Kraft A</option><option>Kraft B</option><option>Lockerer Lauf</option><option>Mobilität / Spaziergang</option><option>Anderes</option><option>Ruhetag</option></select></div>
+  </div>
+  <div class="two-fields" style="margin-top:10px">
+   <div class="field"><label for="logDuration">Dauer (Minuten, optional)</label><input id="logDuration" type="number" min="0" max="300" placeholder="z. B. 35"></div>
+   <div class="field"><label for="logFeeling">Wie hast du dich gefühlt?</label><select id="logFeeling"><option value="">Nicht angegeben</option><option>Sehr gut</option><option>Gut</option><option>Okay</option><option>Müde</option><option>Pause nötig</option></select></div>
+  </div>
+  <div class="field" style="margin-top:10px"><label for="logNotes">Notizen (Übungen, Sätze, Wiederholungen, Gewichte …)</label><textarea id="logNotes" placeholder="z. B. Goblet Squat: 2 × 10, leicht und sauber …"></textarea></div>
+  <div class="inline-actions"><button class="btn primary" onclick="saveTraining()">Training speichern</button><button class="btn" onclick="loadTraining()">Eintrag laden</button></div>
+  <p class="small" id="trainingStatus" aria-live="polite"></p>
+ </section>
+</section>
+
+<section id="nutrition" class="view hidden">
+ <section class="panel">
+  <div class="panel-head"><div><h2>Ernährung – täglicher Check</h2><p>Orientierung statt strenger Regeln. Keine Kalorien zählen und keine Mahlzeiten auslassen.</p></div></div>
+  <div class="field" style="max-width:300px;margin-bottom:14px"><label for="foodDay">Challenge-Tag</label><select id="foodDay"></select></div>
+  <div id="foodChecks" class="check-list"></div>
+  <div class="field" style="margin-top:14px"><label for="foodNotes">Mahlzeiten / Ideen / Notizen (optional)</label><textarea id="foodNotes" placeholder="z. B. Frühstück: Haferflocken, Joghurt und Banane …" oninput="saveFoodNotes()"></textarea></div>
+  <p class="small" id="foodStatus">Wird automatisch gespeichert.</p>
+ </section>
+ <section class="panel">
+  <h2>Orientierung für ausgewogene Mahlzeiten</h2>
+  <div class="food-grid">
+   <div class="food"><b>Kohlenhydrate</b><p>Haferflocken, Brot, Reis, Nudeln, Kartoffeln – Energie für Alltag und Sport.</p></div>
+   <div class="food"><b>Protein</b><p>Joghurt, Quark, Eier, Bohnen, Linsen, Fisch, Tofu oder Fleisch.</p></div>
+   <div class="food"><b>Fette</b><p>Nüsse, Samen, Olivenöl, Avocado oder fetter Fisch.</p></div>
+   <div class="food"><b>Obst & Gemüse</b><p>Frisch, tiefgekühlt oder aus der Dose – Abwechslung zählt.</p></div>
+   <div class="food"><b>Calcium</b><p>Milch, Joghurt, Käse oder calciumangereicherte Alternativen.</p></div>
+   <div class="food"><b>Trinken</b><p>Regelmäßig Wasser oder ungesüßten Tee; bei Wärme und Sport nach Bedarf mehr.</p></div>
+  </div>
+ </section>
+ <section class="panel">
+  <h2>Flexible Mahlzeiten-Ideen</h2>
+  <ul class="small">
+   <li>Frühstück: Haferflocken mit Milch/Joghurt, Banane und Nüssen.</li>
+   <li>Mittagessen: Reis oder Kartoffeln mit Gemüse und Ei, Bohnen, Tofu, Fisch oder Hähnchen.</li>
+   <li>Snack: Obst plus Joghurt oder ein belegtes Brot.</li>
+   <li>Rund ums Training: eine normale Mahlzeit oder ein Snack, z. B. Banane und Joghurt.</li>
+   <li>Abendessen: Vollkornbrot, Käse/Ei/Hummus und Rohkost oder eine warme Mahlzeit.</li>
+  </ul>
+  <div class="notice">Süßigkeiten wegzulassen kann ein persönliches Challenge-Ziel sein, ist aber kein Muss für Gesundheit oder Fortschritt. Ein ungeplanter Snack macht nichts kaputt. Dein Körper braucht gerade beim Wachsen genug und regelmäßige Energie.</div>
+ </section>
+</section>
+
+<section id="progress" class="view hidden">
+ <section class="panel">
+  <h2>Dein Fortschritt</h2><p class="small">Die Zahlen zeigen deine Dokumentation – nicht, wie gut oder schlecht du warst.</p>
+  <div class="stats" style="margin:15px 0">
+   <div class="stat"><strong id="pDays">0</strong><span>abgehakte Challenge-Tage</span></div>
+   <div class="stat"><strong id="pWorkouts">0</strong><span>gespeicherte Einheiten</span></div>
+   <div class="stat"><strong id="pFood">0</strong><span>Ernährungs-Checks</span></div>
+  </div>
+  <div class="field"><label>Challenge-Fortschritt</label><div class="progress-wrap"><div class="progress-fill" id="pBar"></div></div><p class="small" id="pText"></p></div>
+ </section>
+ <section class="panel"><div class="panel-head"><div><h2>Deine letzten Einträge</h2><p>Training und Tagesnotizen auf einen Blick.</p></div></div><div id="recentLogs"></div></section>
+ <section class="panel">
+  <h2>Daten & Einstellungen</h2><p class="small">Deine Einträge werden lokal in diesem Browser gespeichert. Beim Löschen der Browserdaten können sie verloren gehen. Exportiere deshalb gelegentlich eine Sicherung.</p>
+  <div class="inline-actions"><button class="btn" onclick="exportData()">Backup herunterladen</button><button class="btn" onclick="window.print()">Drucken</button><button class="btn" onclick="resetAll()">Alle Challenge-Daten löschen</button></div>
+ </section>
+</section>
+<footer>Dein Plan ist ein flexibler Leitfaden. Qualität, Erholung, ausreichendes Essen und Freude an Bewegung gehen vor Zahlen.</footer>
+</div>
+<div id="toast" role="status"></div>
+<script>
+const STORE='challenge30_v2';
+const workoutOptions=['Kraft A','Lockerer Lauf','Kraft B','Erholung','Kraft A','Lockerer Lauf','Ruhetag'];
+const foodItems=[
+ 'Kohlenhydratquelle gegessen','Proteinquelle dabei','Obst und/oder Gemüse gegessen',
+ 'Fettquelle dabei','Calciumquelle dabei','Regelmäßig getrunken',
+ 'Ausreichend gegessen – auch rund ums Training','Abwechslungsreich und ohne strenge Regeln gegessen'
+];
+const dayItems=['Training oder passende Bewegung gemacht','Aufwärmen / lockere Bewegung berücksichtigt','Auf Erholung und Körpersignale geachtet','Genug Zeit für Schlaf und Pause eingeplant'];
+let state=loadState();
+let selectedIndex=0;
+function loadState(){try{return JSON.parse(localStorage.getItem(STORE))||{start:'2026-12-15',days:{},training:{},food:{}}}catch(e){return{start:'2026-12-15',days:{},training:{},food:{}}}}
+function persist(){localStorage.setItem(STORE,JSON.stringify(state));updateAll()}
+function dateAt(i){let d=new Date(state.start+'T12:00:00');d.setDate(d.getDate()+i);return d}
+function dateKey(i){let d=dateAt(i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fmt(d,opts={day:'2-digit',month:'2-digit',year:'numeric'}){return d.toLocaleDateString('de-DE',opts)}
+function getDay(i){let k=dateKey(i);if(!state.days[k])state.days[k]={type:defaultType(i),done:false,checks:{}};return state.days[k]}
+function defaultType(i){let d=dateAt(i);return workoutOptions[(d.getDay()+6)%7]}
+function getFood(i){let k=dateKey(i);if(!state.food[k])state.food[k]={checks:{},notes:''};return state.food[k]}
+function toast(msg){let t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(window._toastTimer);window._toastTimer=setTimeout(()=>t.style.opacity=0,1800)}
+function goTab(name){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==name));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));if(name==='progress')renderProgress();window.scrollTo({top:0,behavior:'smooth'})}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>goTab(b.dataset.tab)));
+function fillSelectors(){['todaySelect','logDay','foodDay'].forEach(id=>{let s=document.getElementById(id);let old=s.value;s.innerHTML='';for(let i=0;i<30;i++){let o=document.createElement('option');o.value=i;o.textContent='Tag '+(i+1)+' · '+fmt(dateAt(i),{weekday:'short',day:'2-digit',month:'2-digit'});s.appendChild(o)}s.value=old||String(selectedIndex)})}
+function applyStart(){let v=document.getElementById('startDate').value;if(!v)return;state.start=v;selectedIndex=0;fillSelectors();persist();renderCalendar();toast('Startdatum angepasst')}
+function selectDay(v){selectedIndex=Number(v);document.getElementById('todaySelect').value=v;document.getElementById('logDay').value=v;document.getElementById('foodDay').value=v;renderToday();renderDashChecks();renderFood()}
+function renderToday(){let d=getDay(selectedIndex);document.getElementById('todayDate').textContent=fmt(dateAt(selectedIndex),{weekday:'long',day:'numeric',month:'long'});document.getElementById('todayType').textContent=d.type;document.getElementById('todaySummary').innerHTML=`<div class="day-card"><b>${escapeHtml(d.type)}</b><p class="small">${d.done?'Tag als erledigt markiert.':'Noch nicht als erledigt markiert.'}</p><label class="check"><input type="checkbox" ${d.done?'checked':''} onchange="toggleDone(${selectedIndex},this.checked)"><span>Tag erledigt / bewusst Erholung gemacht</span></label></div>`}
+function renderDashChecks(){let d=getDay(selectedIndex),el=document.getElementById('dashChecks');el.innerHTML='';dayItems.forEach((n,j)=>{let l=document.createElement('label');l.className='check';l.innerHTML=`<input type="checkbox" ${d.checks[j]?'checked':''}><span>${n}</span>`;l.querySelector('input').addEventListener('change',e=>{d.checks[j]=e.target.checked;persist()});el.appendChild(l)})}
+function toggleDone(i,v){getDay(i).done=v;persist();renderToday()}
+function renderCalendar(){let grid=document.getElementById('calendarGrid');grid.innerHTML='';for(let i=0;i<30;i++){let d=getDay(i),k=dateKey(i),card=document.createElement('div');card.className='day-card'+(k===new Date().toISOString().slice(0,10)?' today':'');let options=['Kraft A','Kraft B','Lockerer Lauf','Erholung','Ruhetag','Frei / eigener Plan'];card.innerHTML=`<div class="day-top"><strong>Tag ${i+1} · ${fmt(dateAt(i),{weekday:'short',day:'2-digit',month:'2-digit'})}</strong><span class="tag">${d.done?'ERLEDIGT':'OFFEN'}</span></div><label class="field-label" for="type${i}">Geplante Aktivität</label><select id="type${i}">${options.map(x=>`<option ${d.type===x?'selected':''}>${x}</option>`).join('')}</select><label class="check"><input type="checkbox" ${d.done?'checked':''}><span>Tag erledigt / Erholung gemacht</span></label><button class="btn" style="width:100%;margin-top:5px" onclick="openDay(${i})">Tag bearbeiten</button>`;card.querySelector('select').addEventListener('change',e=>{d.type=e.target.value;persist();renderToday()});card.querySelector('input').addEventListener('change',e=>{d.done=e.target.checked;persist();renderCalendar()});grid.appendChild(card)}}
+function openDay(i){selectedIndex=i;document.getElementById('todaySelect').value=i;document.getElementById('foodDay').value=i;document.getElementById('logDay').value=i;renderToday();renderDashChecks();renderFood();goTab('dashboard')}
+function resetSchedule(){if(!confirm('Wochenvorschlag für alle 30 Tage laden? Deine Notizen und Häkchen bleiben erhalten.'))return;for(let i=0;i<30;i++)getDay(i).type=defaultType(i);persist();renderCalendar();toast('Wochenvorschlag geladen')}
+function renderFood(){let i=Number(document.getElementById('foodDay').value||selectedIndex),f=getFood(i),el=document.getElementById('foodChecks');el.innerHTML='';foodItems.forEach((n,j)=>{let l=document.createElement('label');l.className='check';l.innerHTML=`<input type="checkbox" ${f.checks[j]?'checked':''}><span>${n}</span>`;l.querySelector('input').addEventListener('change',e=>{f.checks[j]=e.target.checked;persist()});el.appendChild(l)});document.getElementById('foodNotes').value=f.notes||''}
+function saveFoodNotes(){let i=Number(document.getElementById('foodDay').value||selectedIndex);getFood(i).notes=document.getElementById('foodNotes').value;localStorage.setItem(STORE,JSON.stringify(state))}
+function saveTraining(){let i=Number(document.getElementById('logDay').value),k=dateKey(i);state.training[k]={type:document.getElementById('logType').value,duration:document.getElementById('logDuration').value,feeling:document.getElementById('logFeeling').value,notes:document.getElementById('logNotes').value};getDay(i).done=true;persist();document.getElementById('trainingStatus').textContent='Eintrag für '+fmt(dateAt(i))+' gespeichert.';toast('Training gespeichert')}
+function loadTraining(){let i=Number(document.getElementById('logDay').value),t=state.training[dateKey(i)]||{};document.getElementById('logType').value=t.type||getDay(i).type;document.getElementById('logDuration').value=t.duration||'';document.getElementById('logFeeling').value=t.feeling||'';document.getElementById('logNotes').value=t.notes||'';document.getElementById('trainingStatus').textContent=t.type?'Eintrag geladen.':'Für diesen Tag gibt es noch keinen Trainingseintrag.'}
+function countFoodDays(){return Object.values(state.food).filter(f=>Object.values(f.checks||{}).some(Boolean)).length}
+function countTraining(){return Object.values(state.training).filter(t=>t.type&&t.type!=='Ruhetag').length}
+function updateAll(){let done=0;for(let i=0;i<30;i++)if(getDay(i).done)done++;let pct=Math.round(done/30*100);document.getElementById('doneCount').textContent=done+'/30';document.getElementById('trainCount').textContent=countTraining();document.getElementById('foodCount').textContent=countFoodDays();document.getElementById('percent').textContent=pct+'%';document.getElementById('mainProgress').style.width=pct+'%';document.getElementById('dateRange').textContent=fmt(dateAt(0))+' – '+fmt(dateAt(29));document.getElementById('pDays').textContent=done;document.getElementById('pWorkouts').textContent=countTraining();document.getElementById('pFood').textContent=countFoodDays();document.getElementById('pBar').style.width=pct+'%';document.getElementById('pText').textContent=done+' von 30 Tagen dokumentiert ('+pct+'%).'}
+function renderProgress(){updateAll();let el=document.getElementById('recentLogs'),entries=[];for(let i=0;i<30;i++){let k=dateKey(i),t=state.training[k],f=state.food[k];if(t||f?.notes)entries.push({i,t,f})}entries=entries.slice(-8).reverse();el.innerHTML=entries.length?entries.map(x=>`<div class="exercise"><b>Tag ${x.i+1} · ${fmt(dateAt(x.i))}</b><div class="small">${x.t?escapeHtml(x.t.type)+(x.t.duration?' · '+escapeHtml(x.t.duration)+' Min.':''):'Kein Trainingseintrag'}${x.t?.feeling?' · '+escapeHtml(x.t.feeling):''}</div><div class="small">${escapeHtml(x.t?.notes||x.f?.notes||'')}</div></div>`).join(''):'<div class="empty">Noch keine Einträge. Sobald du etwas dokumentierst, erscheint es hier.</div>'}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function exportData(){let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='challenge-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup erstellt')}
+function importData(e){let file=e.target.files[0];if(!file)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.start||!x.days||!x.food||!x.training)throw Error();state=x;document.getElementById('startDate').value=state.start;fillSelectors();persist();renderCalendar();selectDay(0);toast('Backup importiert')}catch(err){alert('Die Datei sieht nicht wie ein passendes Challenge-Backup aus.')}e.target.value=''};r.readAsText(file)}
+function resetAll(){if(!confirm('Wirklich alle gespeicherten Challenge-Daten und Notizen löschen? Exportiere vorher ein Backup, wenn du sie behalten möchtest.'))return;state={start:state.start,days:{},training:{},food:{}};persist();renderCalendar();selectDay(0);renderProgress();toast('Daten zurückgesetzt')}
+document.getElementById('todaySelect').addEventListener('change',e=>selectDay(e.target.value));
+document.getElementById('foodDay').addEventListener('change',renderFood);
+document.getElementById('logDay').addEventListener('change',loadTraining);
+document.getElementById('startDate').value=state.start;
+fillSelectors();selectDay(0);renderCalendar();updateAll();
+</script>
+</body></html>

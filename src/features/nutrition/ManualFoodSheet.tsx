@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import { Field, NumberInput, Segmented, TextInput, Toggle } from '../../components/Form';
+import { Sheet } from '../../components/Sheet';
+import { nowTime, relativeDay, todayKey } from '../../lib/date';
+import { fmtInt } from '../../lib/format';
+import { scaleNutrients } from '../../lib/openfoodfacts';
+import type { DayKey, FoodEntry, MealType } from '../../lib/types';
+import { useStore } from '../../store/useStore';
+import { useUI } from '../../store/useUI';
+import { MEAL_OPTIONS, MEAL_TO, MEALS } from './meals';
+
+type Mode = 'total' | 'per100';
+
+export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayKey; meal: MealType; entry?: FoodEntry }) {
+  const { addFood, updateFood, removeFood, saveLibraryItem } = useStore();
+  const { close, closeAll, toast } = useUI();
+  const [mode, setMode] = useState<Mode>('total');
+  const [meal, setMeal] = useState<MealType>(entry?.meal ?? initialMeal);
+  const [name, setName] = useState(entry?.name ?? '');
+  const [kcal, setKcal] = useState<number | undefined>(entry?.kcal);
+  const [protein, setProtein] = useState<number | undefined>(entry?.protein);
+  const [carbs, setCarbs] = useState<number | undefined>(entry?.carbs);
+  const [fat, setFat] = useState<number | undefined>(entry?.fat);
+  const [grams, setGrams] = useState<number | undefined>(entry?.grams ?? 100);
+  const [remember, setRemember] = useState(false);
+
+  const per100 = { kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0 };
+  const totals = mode === 'per100' ? scaleNutrients(per100, grams ?? 0) : { ...per100, kcal: Math.round(per100.kcal) };
+  const valid = (kcal ?? 0) > 0 && (mode === 'total' || (grams ?? 0) > 0);
+
+  const save = () => {
+    if (!valid) return;
+    const label = name.trim() || (mode === 'total' && !protein && !carbs && !fat ? 'Schnelleintrag' : 'Eigenes Lebensmittel');
+    let itemId: string | undefined;
+    if (mode === 'per100' || remember) {
+      const item = saveLibraryItem({
+        name: label,
+        per100: mode === 'per100' ? per100 : scaleNutrients(per100, 100),
+        servingG: mode === 'per100' ? grams : undefined,
+        source: 'custom'
+      });
+      itemId = mode === 'per100' ? item.id : undefined;
+    }
+    const data = { date, meal, name: label, grams: mode === 'per100' ? grams : undefined, itemId, ...totals };
+    if (entry) {
+      updateFood(entry.id, data);
+      toast({ title: 'Eintrag aktualisiert' });
+    } else {
+      addFood({ ...data, time: date === todayKey() ? nowTime() : MEALS.find((m) => m.id === meal)!.defaultTime });
+      toast({ title: `${MEAL_TO[meal]} hinzugefügt`, body: `${label}, ${fmtInt(totals.kcal)} kcal` });
+    }
+    closeAll();
+  };
+
+  return (
+    <Sheet
+      title={entry ? 'Eintrag bearbeiten' : `Manuell, ${relativeDay(date).toLowerCase()}`}
+      onClose={close}
+      tall
+      footer={
+        <button className="btn btn-primary btn-block" onClick={save} disabled={!valid}>
+          {entry ? 'Änderungen speichern' : `${MEAL_TO[meal]} hinzufügen`}
+        </button>
+      }
+    >
+      <div className="stack">
+        {!entry && (
+          <Segmented
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'total', label: 'Gesamtwerte' },
+              { value: 'per100', label: 'Pro 100 g' }
+            ]}
+          />
+        )}
+        <Field label="Name">
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Omas Lasagne" />
+        </Field>
+        <div className="grid-2">
+          <Field label={mode === 'per100' ? 'Kalorien / 100 g' : 'Kalorien'}>
+            <NumberInput value={kcal} onChange={setKcal} unit="kcal" big />
+          </Field>
+          {mode === 'per100' ? (
+            <Field label="Menge">
+              <NumberInput value={grams} onChange={setGrams} unit="g" decimal big />
+            </Field>
+          ) : (
+            <Field label="Protein">
+              <NumberInput value={protein} onChange={setProtein} unit="g" decimal big />
+            </Field>
+          )}
+        </div>
+        <div className={mode === 'per100' ? 'grid-3' : 'grid-2'}>
+          {mode === 'per100' && (
+            <Field label="Protein">
+              <NumberInput value={protein} onChange={setProtein} unit="g" decimal />
+            </Field>
+          )}
+          <Field label="Kohlenhydrate">
+            <NumberInput value={carbs} onChange={setCarbs} unit="g" decimal />
+          </Field>
+          <Field label="Fett">
+            <NumberInput value={fat} onChange={setFat} unit="g" decimal />
+          </Field>
+        </div>
+
+        {mode === 'per100' && valid && (
+          <p className="hint-text">
+            Für {fmtInt(grams ?? 0)} g: <span className="num">{fmtInt(totals.kcal)} kcal</span>. Wird unter „Meine Lebensmittel“ gespeichert.
+          </p>
+        )}
+
+        {mode === 'total' && !entry && (
+          <div className="list glass">
+            <div className="row">
+              <span className="row-main">
+                <span className="row-title">Für später merken</span>
+                <span className="row-sub">Unter „Meine Lebensmittel“ speichern</span>
+              </span>
+              <Toggle checked={remember} onChange={setRemember} label="Für später merken" />
+            </div>
+          </div>
+        )}
+
+        <Field label="Mahlzeit">
+          <Segmented value={meal} onChange={setMeal} options={MEAL_OPTIONS} />
+        </Field>
+
+        {entry && (
+          <button
+            className="btn btn-danger btn-block"
+            onClick={() => {
+              removeFood(entry.id);
+              toast({ title: 'Eintrag gelöscht' });
+              closeAll();
+            }}
+          >
+            Eintrag löschen
+          </button>
+        )}
+      </div>
+    </Sheet>
+  );
+}

@@ -1,0 +1,135 @@
+import type { FoodItem, Nutrients } from './types';
+
+// Nährwertdaten: Open Food Facts (offene Datenbank, ODbL). Es wird nur der Barcode
+// bzw. der Suchbegriff übertragen.
+const FIELDS =
+  'code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,serving_size,image_front_small_url';
+
+type OffNutriments = Record<string, number | string | undefined>;
+
+interface OffProduct {
+  code?: string;
+  product_name?: string;
+  product_name_de?: string;
+  generic_name?: string;
+  brands?: string | string[];
+  nutriments?: OffNutriments;
+  serving_quantity?: number | string;
+  image_front_small_url?: string;
+}
+
+const num = (v: unknown) => {
+  const n = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+function toNutrients(n: OffNutriments = {}): Nutrients | null {
+  let kcal = num(n['energy-kcal_100g']);
+  if (kcal === undefined) {
+    const kj = num(n['energy-kj_100g']) ?? num(n['energy_100g']);
+    if (kj !== undefined) kcal = kj / 4.184;
+  }
+  if (kcal === undefined) return null;
+  return {
+    kcal: Math.round(kcal),
+    protein: r1(num(n['proteins_100g']) ?? 0),
+    carbs: r1(num(n['carbohydrates_100g']) ?? 0),
+    fat: r1(num(n['fat_100g']) ?? 0),
+    sugar: num(n['sugars_100g']),
+    fiber: num(n['fiber_100g']),
+    salt: num(n['salt_100g']),
+    satFat: num(n['saturated-fat_100g'])
+  };
+}
+
+const cleanBrand = (raw?: string | string[]) => {
+  const first = Array.isArray(raw) ? raw[0] : raw?.split(',')[0];
+  const b = first?.replace(/^[a-z]{2}:/, '').trim();
+  if (!b) return undefined;
+  // Such-Index liefert teils Tags wie "gut-und-gunstig" statt des Markennamens
+  return /^[a-z0-9-]+$/.test(b) ? b.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : b;
+};
+
+function toItem(p: OffProduct): FoodItem | null {
+  const per100 = toNutrients(p.nutriments);
+  const name = (p.product_name_de || p.product_name || p.generic_name || '').trim();
+  if (!per100 || !name) return null;
+  const serving = num(p.serving_quantity);
+  return {
+    id: `off-${p.code}`,
+    name,
+    brand: cleanBrand(p.brands),
+    barcode: p.code,
+    imageUrl: p.image_front_small_url,
+    per100,
+    servingG: serving && serving > 0 && serving < 2000 ? serving : undefined,
+    source: 'off',
+    uses: 0,
+    lastUsed: new Date().toISOString()
+  };
+}
+
+export class OffError extends Error {
+  constructor(
+    message: string,
+    public kind: 'not-found' | 'no-nutrients' | 'network'
+  ) {
+    super(message);
+  }
+}
+
+export async function fetchProduct(barcode: string, signal?: AbortSignal): Promise<FoodItem> {
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=${FIELDS}`,
+      { signal }
+    );
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new OffError('Keine Verbindung. Prüf dein Internet und versuch es erneut.', 'network');
+  }
+  if (res.status === 404) throw new OffError(`Produkt ${barcode} ist nicht in der Datenbank.`, 'not-found');
+  if (!res.ok) throw new OffError('Die Produktdatenbank antwortet gerade nicht. Versuch es gleich nochmal.', 'network');
+  const data = (await res.json()) as { status?: number; product?: OffProduct };
+  if (!data.product || data.status === 0) throw new OffError(`Produkt ${barcode} ist nicht in der Datenbank.`, 'not-found');
+  const item = toItem({ ...data.product, code: data.product.code ?? barcode });
+  if (!item) throw new OffError('Für dieses Produkt fehlen die Nährwerte. Trag es manuell ein.', 'no-nutrients');
+  return item;
+}
+
+export async function searchProducts(query: string, signal?: AbortSignal): Promise<FoodItem[]> {
+  const q = encodeURIComponent(query.trim());
+  try {
+    const res = await fetch(
+      `https://search.openfoodfacts.org/search?q=${q}&page_size=25&langs=de&fields=${FIELDS}`,
+      { signal }
+    );
+    if (!res.ok) throw new Error(String(res.status));
+    const data = (await res.json()) as { hits?: OffProduct[] };
+    return (data.hits ?? []).map(toItem).filter((x): x is FoodItem => x !== null);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    // Fallback auf die klassische Such-API
+    const res = await fetch(
+      `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${q}&search_simple=1&action=process&json=1&page_size=25&fields=${FIELDS}`,
+      { signal }
+    ).catch(() => {
+      throw new OffError('Keine Verbindung. Prüf dein Internet und versuch es erneut.', 'network');
+    });
+    const data = (await res.json()) as { products?: OffProduct[] };
+    return (data.products ?? []).map(toItem).filter((x): x is FoodItem => x !== null);
+  }
+}
+
+export const scaleNutrients = (per100: Nutrients, grams: number) => {
+  const f = grams / 100;
+  return {
+    kcal: Math.round(per100.kcal * f),
+    protein: r1(per100.protein * f),
+    carbs: r1(per100.carbs * f),
+    fat: r1(per100.fat * f)
+  };
+};
