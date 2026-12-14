@@ -79,10 +79,15 @@
 }
 
 /* ───────── Sheets ───────── */
+/* Die Ebene folgt dem sichtbaren Bereich (über der iOS-Tastatur), siehe useKeyboardViewport */
 .sheet-layer {
   position: fixed;
-  inset: 0;
+  top: var(--vvt, 0px);
+  left: 0;
+  right: 0;
+  height: var(--vvh, 100%);
   z-index: 60;
+  transition: height 0.2s var(--ease-out);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -91,7 +96,8 @@
 
 .sheet-backdrop {
   position: absolute;
-  inset: 0;
+  /* reicht bis unter die (leicht durchsichtige) iOS-Tastatur */
+  inset: 0 0 -100vh;
   background: rgba(0, 0, 0, 0.55);
 }
 
@@ -105,7 +111,7 @@
   flex-direction: column;
   width: 100%;
   max-width: 560px;
-  max-height: calc(100dvh - var(--safe-top) - 24px);
+  max-height: calc(var(--vvh, 100dvh) - var(--safe-top) - 24px);
   border-radius: var(--r-xl) var(--r-xl) 0 0;
   padding-bottom: var(--safe-bottom);
   touch-action: pan-y;
@@ -117,7 +123,12 @@
 }
 
 .sheet.tall {
-  height: calc(100dvh - var(--safe-top) - 24px);
+  height: calc(var(--vvh, 100dvh) - var(--safe-top) - 24px);
+}
+
+/* Tastatur offen: kein Abstand für den Home-Balken, die Tastatur liegt direkt darunter */
+[data-kb='open'] .sheet {
+  padding-bottom: 10px;
 }
 
 .sheet-grab {

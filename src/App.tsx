@@ -4,6 +4,7 @@ import { TabBar } from './components/TabBar';
 import { Toasts } from './components/Toasts';
 import { SheetHost } from './features/SheetHost';
 import { evaluate } from './lib/achievements';
+import { useKeyboardViewport } from './lib/useKeyboardViewport';
 import { Achievements } from './screens/Achievements';
 import { Fitness } from './screens/Fitness';
 import { Home } from './screens/Home';
@@ -72,6 +73,7 @@ export default function App() {
   const tab = useUI((s) => s.tab);
   useResolvedTheme();
   useAchievementWatcher();
+  useKeyboardViewport();
 
   // Vor dem Zeichnen an die richtige Stelle scrollen, sonst springt die Seite sichtbar
   useLayoutEffect(() => {
