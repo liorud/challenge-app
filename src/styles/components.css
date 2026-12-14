@@ -575,3 +575,36 @@
   border-radius: 3px;
   margin-left: 6px;
 }
+
+/* ───────── Nur Hochformat ───────── */
+.portrait-only {
+  display: none;
+}
+
+/* Querformat auf dem Handy (nicht auf iPad oder Desktop) */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .portrait-only {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 14px;
+    background: var(--bg);
+    color: var(--ink-2);
+    text-align: center;
+  }
+
+  .portrait-only p {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  html,
+  body {
+    overflow: hidden;
+  }
+}

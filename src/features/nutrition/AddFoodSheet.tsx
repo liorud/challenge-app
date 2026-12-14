@@ -175,7 +175,7 @@ function FoodRowContent({ item }: { item: FoodItem }) {
         <span className="row-title">{item.name}</span>
         <span className="row-sub">
           {item.brand ? `${item.brand}, ` : ''}
-          {fmtInt(item.per100.kcal)} kcal, {fmt1(item.per100.protein)} g Protein pro 100 g
+          {fmtInt(item.per100.kcal)} kcal, {fmt1(item.per100.protein)} g Protein pro 100 {item.unit ?? 'g'}
         </span>
       </span>
     </>

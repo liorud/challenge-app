@@ -28,9 +28,10 @@ export function ScannerSheet({ date, meal }: { date: DayKey; meal: MealType }) {
     if (busyRef.current) return;
     busyRef.current = true;
     navigator.vibrate?.(30);
-    // Schon mal gescannt? Dann direkt aus "Meine Lebensmittel"
+    // Schon mal gescannt? Dann direkt aus "Meine Lebensmittel".
+    // Ältere Einträge kennen die Einheit (g oder ml) noch nicht und werden einmal neu geladen.
     const known = library.find((l) => l.barcode === code);
-    if (known) {
+    if (known && (known.unit || known.source !== 'off')) {
       controlsRef.current?.stop();
       replace({ kind: 'product', item: known, date, meal, scanned: true });
       return;
@@ -41,6 +42,11 @@ export function ScannerSheet({ date, meal }: { date: DayKey; meal: MealType }) {
       controlsRef.current?.stop();
       replace({ kind: 'product', item, date, meal, scanned: true });
     } catch (e) {
+      if (known) {
+        controlsRef.current?.stop();
+        replace({ kind: 'product', item: known, date, meal, scanned: true });
+        return;
+      }
       const err = e as OffError;
       setStatus({ s: 'error', message: err.message, code, canManual: err.kind !== 'network' });
       busyRef.current = false;

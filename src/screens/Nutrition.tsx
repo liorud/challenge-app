@@ -130,7 +130,7 @@ export function Nutrition() {
                   <span className="row-main">
                     <span className="row-title">{f.name}</span>
                     <span className="row-sub">
-                      {[f.grams ? `${fmt1(f.grams)} g` : null, f.brand, `P ${fmt1(f.protein)}, K ${fmt1(f.carbs)}, F ${fmt1(f.fat)}`]
+                      {[f.grams ? `${fmt1(f.grams)} ${f.unit ?? 'g'}` : null, f.brand, `P ${fmt1(f.protein)}, K ${fmt1(f.carbs)}, F ${fmt1(f.fat)}`]
                         .filter(Boolean)
                         .join(', ')}
                     </span>

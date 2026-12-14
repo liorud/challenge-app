@@ -1,9 +1,11 @@
+import { Smartphone } from 'lucide-react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Ambient } from './components/Ambient';
 import { TabBar } from './components/TabBar';
 import { Toasts } from './components/Toasts';
 import { SheetHost } from './features/SheetHost';
 import { evaluate } from './lib/achievements';
+import { useMotionAttribute } from './lib/motionPref';
 import { useKeyboardViewport } from './lib/useKeyboardViewport';
 import { Achievements } from './screens/Achievements';
 import { Fitness } from './screens/Fitness';
@@ -74,6 +76,7 @@ export default function App() {
   useResolvedTheme();
   useAchievementWatcher();
   useKeyboardViewport();
+  useMotionAttribute();
 
   // Vor dem Zeichnen an die richtige Stelle scrollen, sonst springt die Seite sichtbar
   useLayoutEffect(() => {
@@ -101,6 +104,11 @@ export default function App() {
       </div>
       <SheetHost />
       <Toasts />
+      {/* iOS ignoriert die Ausrichtung im Manifest. Im Querformat steht daher nur dieser Hinweis. */}
+      <div className="portrait-only" role="alert">
+        <Smartphone size={40} strokeWidth={1.6} />
+        <p>Dreh dein iPhone ins Hochformat</p>
+      </div>
     </>
   );
 }

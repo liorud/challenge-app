@@ -1,3 +1,5 @@
+import { isReducedMotion } from './motionPref';
+
 // Wasserspritzer über dem ganzen Bildschirm (wie Konfetti, nur aus Tropfen).
 // Eine Leinwand wird nur für die Dauer des Spritzers eingeblendet.
 
@@ -36,7 +38,7 @@ function ensureCanvas() {
 
 /** Lässt Tropfen aus der Oberkante eines Bereichs herausspritzen. */
 export function splash(origin: { left: number; top: number; width: number }, color: [number, number, number], count: number) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (isReducedMotion()) return;
   rgb = color;
   ensureCanvas();
   const cx = origin.left + origin.width / 2;

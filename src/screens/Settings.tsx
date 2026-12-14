@@ -5,6 +5,7 @@ import { Segmented, Toggle } from '../components/Form';
 import { ACTIVITY, bmr, GOAL, tdee } from '../lib/calc';
 import { todayKey } from '../lib/date';
 import { fmt1, fmtInt } from '../lib/format';
+import { useSystemReducedMotion } from '../lib/motionPref';
 import type { ThemePref } from '../lib/types';
 import { exportableState, useStore, type DataState } from '../store/useStore';
 import { useUI } from '../store/useUI';
@@ -14,6 +15,7 @@ export function SettingsScreen() {
   const { open, toast } = useUI();
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const systemReduced = useSystemReducedMotion();
   const p = s.profile!;
 
   const exportData = async () => {
@@ -100,6 +102,18 @@ export function SettingsScreen() {
           ]}
           ariaLabel="Erscheinungsbild"
         />
+        {/* Nur sichtbar, wenn am iPhone „Bewegung reduzieren“ an ist */}
+        {systemReduced && (
+          <div className="list glass" style={{ marginTop: 12 }}>
+            <div className="row">
+              <span className="row-main">
+                <span className="row-title">Animationen trotzdem zeigen</span>
+                <span className="row-sub wrap">Auf deinem iPhone ist „Bewegung reduzieren“ an. Darum zeigt die App sonst kaum Animationen.</span>
+              </span>
+              <Toggle checked={!!s.settings.forceMotion} onChange={(v) => s.setSettings({ forceMotion: v })} label="Animationen trotzdem zeigen" />
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="section">

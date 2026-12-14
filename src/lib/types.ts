@@ -44,6 +44,8 @@ export interface Nutrients {
   satFat?: number;
 }
 
+export type FoodUnit = 'g' | 'ml';
+
 export interface FoodItem {
   id: string;
   name: string;
@@ -51,7 +53,10 @@ export interface FoodItem {
   barcode?: string;
   imageUrl?: string;
   per100: Nutrients;
+  /** Portion in g bzw. ml */
   servingG?: number;
+  /** Getränke werden in ml angegeben, Nährwerte gelten dann pro 100 ml */
+  unit?: FoodUnit;
   source: 'off' | 'custom';
   uses: number;
   lastUsed: string;
@@ -64,8 +69,9 @@ export interface FoodEntry {
   meal: MealType;
   name: string;
   brand?: string;
-  /** Menge in Gramm, falls bekannt */
+  /** Menge in g (bzw. ml bei Getränken), falls bekannt */
   grams?: number;
+  unit?: FoodUnit;
   /** Referenz auf ein gespeichertes Lebensmittel (für Bearbeitung) */
   itemId?: string;
   barcode?: string;
@@ -131,4 +137,6 @@ export interface WeightEntry {
 export interface Settings {
   theme: ThemePref;
   addExerciseKcal: boolean;
+  /** Animationen auch dann zeigen, wenn am iPhone „Bewegung reduzieren“ an ist */
+  forceMotion?: boolean;
 }

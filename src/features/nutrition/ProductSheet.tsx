@@ -25,7 +25,9 @@ export function ProductSheet({
 }) {
   const { addFood, updateFood, removeFood, saveLibraryItem } = useStore();
   const { closeAll, close, toast } = useUI();
-  const [grams, setGrams] = useState<number | undefined>(entry?.grams ?? item.servingG ?? 100);
+  const unit = item.unit ?? 'g';
+  const drink = unit === 'ml';
+  const [grams, setGrams] = useState<number | undefined>(entry?.grams ?? item.servingG ?? (drink ? 250 : 100));
   const [meal, setMeal] = useState<MealType>(entry?.meal ?? initialMeal);
 
   const g = grams ?? 0;
@@ -33,11 +35,8 @@ export function ProductSheet({
   const valid = g > 0;
 
   const presets = [
-    ...(item.servingG ? [{ label: `1 Portion (${fmt1(item.servingG)} g)`, g: item.servingG }] : []),
-    { label: '50 g', g: 50 },
-    { label: '100 g', g: 100 },
-    { label: '150 g', g: 150 },
-    { label: '250 g', g: 250 }
+    ...(item.servingG ? [{ label: `1 Portion (${fmt1(item.servingG)} ${unit})`, g: item.servingG }] : []),
+    ...(drink ? [200, 250, 330, 500] : [50, 100, 150, 250]).map((g) => ({ label: `${g} ${unit}`, g }))
   ].filter((p, i, arr) => arr.findIndex((x) => x.g === p.g) === i);
 
   const save = () => {
@@ -49,6 +48,7 @@ export function ProductSheet({
       name: item.name,
       brand: item.brand,
       grams: g,
+      unit,
       itemId: saved.id,
       barcode: item.barcode,
       scanned: entry?.scanned ?? scanned,
@@ -119,7 +119,7 @@ export function ProductSheet({
         </div>
 
         <Field label="Menge">
-          <NumberInput value={grams} onChange={setGrams} unit="g" decimal big />
+          <NumberInput value={grams} onChange={setGrams} unit={unit} decimal big />
         </Field>
         <div className="chips">
           {presets.map((pr) => (
@@ -134,7 +134,7 @@ export function ProductSheet({
         </Field>
 
         <div className="glass card">
-          <h3 className="card-title">Nährwerte pro 100 g</h3>
+          <h3 className="card-title">Nährwerte pro 100 {unit}</h3>
           <table className="nutri-table">
             <tbody>
               {rows

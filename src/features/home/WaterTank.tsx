@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { isReducedMotion } from '../../lib/motionPref';
 import { splash } from '../../lib/splash';
 
 /*
@@ -70,7 +71,10 @@ class WaterSim {
   private last = 0;
   private raf = 0;
   private visible = true;
-  private reduced: boolean;
+  /** Wird jedes Mal neu gelesen, damit die Einstellung in der App sofort greift */
+  private get reduced() {
+    return isReducedMotion();
+  }
   private color: RGB = [60, 200, 222];
   private light = false;
   private goalMl = 2500;
@@ -86,7 +90,6 @@ class WaterSim {
   ) {
     this.ctx = canvas.getContext('2d')!;
     this.host = canvas.parentElement!;
-    this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.base = this.target = clamp(frac, 0, 1);
     this.goalMl = goalMl;
     this.readColor();

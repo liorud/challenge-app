@@ -90,6 +90,17 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Keine Scrollanzeigen, weder am Seitenrand noch in Sheets und Listen */
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
@@ -541,13 +552,8 @@ button.row:active {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  scrollbar-width: none;
   margin: 0 -16px;
   padding: 2px 16px;
-}
-
-.chips::-webkit-scrollbar {
-  display: none;
 }
 
 .bar {
@@ -607,13 +613,12 @@ button.row:active {
   margin: 14px 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
+/* „Bewegung reduzieren“ am iPhone, sofern in der App nicht überstimmt (siehe motionPref.ts) */
+[data-motion='reduced'] *,
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
 }
 
 input[type='search']::-webkit-search-cancel-button,

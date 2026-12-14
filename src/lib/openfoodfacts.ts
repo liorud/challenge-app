@@ -1,9 +1,9 @@
-import type { FoodItem, Nutrients } from './types';
+import type { FoodItem, FoodUnit, Nutrients } from './types';
 
 // Nährwertdaten: Open Food Facts (offene Datenbank, ODbL). Es wird nur der Barcode
 // bzw. der Suchbegriff übertragen.
 const FIELDS =
-  'code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,serving_size,image_front_small_url';
+  'code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity_unit,image_front_small_url';
 
 type OffNutriments = Record<string, number | string | undefined>;
 
@@ -15,6 +15,9 @@ interface OffProduct {
   brands?: string | string[];
   nutriments?: OffNutriments;
   serving_quantity?: number | string;
+  serving_size?: string;
+  quantity?: string;
+  product_quantity_unit?: string;
   image_front_small_url?: string;
 }
 
@@ -52,6 +55,14 @@ const cleanBrand = (raw?: string | string[]) => {
   return /^[a-z0-9-]+$/.test(b) ? b.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : b;
 };
 
+/** Getränk, wenn Packung oder Portion in ml, cl oder l angegeben ist (z. B. "330 ml", "1,5 L") */
+const LIQUID = /\d\s*(ml|cl|l)\b/i;
+
+function unitOf(p: OffProduct): FoodUnit {
+  if (p.product_quantity_unit) return p.product_quantity_unit.toLowerCase() === 'ml' ? 'ml' : 'g';
+  return LIQUID.test(p.quantity ?? '') || LIQUID.test(p.serving_size ?? '') ? 'ml' : 'g';
+}
+
 function toItem(p: OffProduct): FoodItem | null {
   const per100 = toNutrients(p.nutriments);
   const name = (p.product_name_de || p.product_name || p.generic_name || '').trim();
@@ -65,6 +76,7 @@ function toItem(p: OffProduct): FoodItem | null {
     imageUrl: p.image_front_small_url,
     per100,
     servingG: serving && serving > 0 && serving < 2000 ? serving : undefined,
+    unit: unitOf(p),
     source: 'off',
     uses: 0,
     lastUsed: new Date().toISOString()
