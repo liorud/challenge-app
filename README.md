@@ -26,7 +26,7 @@ Dann http://localhost:5173 im Browser öffnen.
 
 ### Online-Version (so ist es eingerichtet)
 
-Die App ist auf GitHub Pages veröffentlicht: **https://liamdwl.github.io/challenge-app/**
+Die App ist auf GitHub Pages veröffentlicht: **https://liorud.github.io/challenge-app/**
 
 1. Die Adresse in **Safari** auf dem iPhone öffnen (nicht in Chrome, nur Safari kann Apps zum Home-Bildschirm hinzufügen).
 2. Teilen-Symbol (Quadrat mit Pfeil) → **„Zum Home-Bildschirm“** → „Hinzufügen“.
