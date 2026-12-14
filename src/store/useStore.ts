@@ -74,7 +74,7 @@ const initial: DataState = {
   water: {},
   weights: [],
   unlocked: {},
-  settings: { theme: 'system', addExerciseKcal: false }
+  settings: { theme: 'system', addExerciseKcal: false, forceMotion: true }
 };
 
 const sortByDate = <T extends { date: string; time?: string }>(arr: T[]) =>

@@ -108,9 +108,9 @@ export function SettingsScreen() {
             <div className="row">
               <span className="row-main">
                 <span className="row-title">Animationen trotzdem zeigen</span>
-                <span className="row-sub wrap">Auf deinem iPhone ist „Bewegung reduzieren“ an. Darum zeigt die App sonst kaum Animationen.</span>
+                <span className="row-sub wrap">Auf deinem iPhone ist „Bewegung reduzieren“ an. Ausgeschaltet zeigt die App kaum Animationen.</span>
               </span>
-              <Toggle checked={!!s.settings.forceMotion} onChange={(v) => s.setSettings({ forceMotion: v })} label="Animationen trotzdem zeigen" />
+              <Toggle checked={s.settings.forceMotion !== false} onChange={(v) => s.setSettings({ forceMotion: v })} label="Animationen trotzdem zeigen" />
             </div>
           </div>
         )}

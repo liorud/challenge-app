@@ -137,6 +137,6 @@ export interface WeightEntry {
 export interface Settings {
   theme: ThemePref;
   addExerciseKcal: boolean;
-  /** Animationen auch dann zeigen, wenn am iPhone „Bewegung reduzieren“ an ist */
+  /** Animationen auch dann zeigen, wenn am iPhone „Bewegung reduzieren“ an ist (fehlt = an) */
   forceMotion?: boolean;
 }
