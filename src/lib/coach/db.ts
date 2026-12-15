@@ -1,6 +1,6 @@
 /*
- * Das Gespräch mit dem Coach liegt in IndexedDB statt im localStorage: Fotos sind zu groß
- * für den localStorage, und die API braucht den Verlauf genau so zurück, wie er war.
+ * Das Gespräch mit dem Coach liegt in IndexedDB, getrennt von den übrigen Daten.
+ * So bleibt der localStorage klein und das Gespräch kommt nicht ins Backup.
  */
 let opening: Promise<IDBDatabase> | null = null;
 
@@ -32,4 +32,6 @@ export const idbGet = <T>(key: string) => run<T | undefined>('readonly', (s) => 
 export const idbSet = (key: string, value: unknown) => run('readwrite', (s) => s.put(value, key));
 export const idbDel = (key: string) => run('readwrite', (s) => s.delete(key));
 
-export const CONVO_KEY = 'convo';
+export const CHAT_KEY = 'chat';
+/** Gespräche aus der Zeit, als der Coach online lief */
+export const OLD_KEYS = ['convo'];

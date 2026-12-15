@@ -1,11 +1,11 @@
 import { ChevronRight, Download, Info, Upload, X } from 'lucide-react';
 import { Icon } from '../components/Icon';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Segmented, Toggle } from '../components/Form';
 import { ACTIVITY, baseTdee, bmr, bmrFormula, DIET, EXPERIENCE, GOAL, toggleIn } from '../lib/calc';
 import { EXTRA, EXTRA_ORDER, extraText, glassSize, trackedNutrients } from '../lib/nutrients';
-import { CONVO_KEY, idbDel } from '../lib/coach/db';
-import { useCoachKey } from '../lib/coach/key';
+import { CHAT_KEY, idbDel } from '../lib/coach/db';
+import { deleteModel, modelSizeText, refreshStatus, useEngine, type EngineStatus } from '../lib/coach/engine';
 import { todayKey } from '../lib/date';
 import { fmt1, fmtInt } from '../lib/format';
 import { useSystemReducedMotion } from '../lib/motionPref';
@@ -13,13 +13,27 @@ import type { ThemePref } from '../lib/types';
 import { exportableState, useStore, type DataState } from '../store/useStore';
 import { useUI } from '../store/useUI';
 
+const AI_STATUS: Record<EngineStatus, string> = {
+  checking: 'Läuft direkt auf deinem iPhone',
+  unsupported: 'Braucht iOS 26 oder neuer',
+  absent: 'Läuft direkt auf deinem iPhone, kostenlos',
+  stored: 'Bereit, läuft direkt auf deinem iPhone',
+  downloading: 'Wird geladen',
+  loading: 'Wird gestartet',
+  ready: 'Bereit, läuft direkt auf deinem iPhone',
+  error: 'Ließ sich nicht starten'
+};
+
 export function SettingsScreen() {
   const s = useStore();
   const { open, toast } = useUI();
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmKey, setConfirmKey] = useState(false);
-  const { key: coachKey, setKey: setCoachKey } = useCoachKey();
+  const [confirmModel, setConfirmModel] = useState(false);
+  const aiStatus = useEngine((e) => e.status);
+  useEffect(() => {
+    refreshStatus(true);
+  }, []);
   const systemReduced = useSystemReducedMotion();
   const tracked = trackedNutrients(s.settings);
   const p = s.profile!;
@@ -192,30 +206,30 @@ export function SettingsScreen() {
             </span>
             <span className="row-main">
               <span className="row-title">Coach öffnen</span>
-              <span className="row-sub">{coachKey ? `API-Schlüssel gespeichert (…${coachKey.slice(-4)})` : 'Noch nicht eingerichtet'}</span>
+              <span className="row-sub">{AI_STATUS[aiStatus]}</span>
             </span>
             <ChevronRight size={18} className="faint" />
           </button>
-          {coachKey && (
+          {(aiStatus === 'stored' || aiStatus === 'ready') && (
             <button
               className="row danger-row"
-              onClick={() => {
-                if (!confirmKey) {
-                  setConfirmKey(true);
-                  setTimeout(() => setConfirmKey(false), 4000);
+              onClick={async () => {
+                if (!confirmModel) {
+                  setConfirmModel(true);
+                  setTimeout(() => setConfirmModel(false), 4000);
                   return;
                 }
-                setCoachKey(null);
-                setConfirmKey(false);
-                toast({ title: 'Schlüssel entfernt' });
+                setConfirmModel(false);
+                await deleteModel();
+                toast({ title: 'KI gelöscht', body: `Etwa ${modelSizeText()} frei. Du kannst sie jederzeit neu laden.` });
               }}
             >
               <span className="row-icon">
                 <Icon name="trash-bin" size={18} />
               </span>
               <span className="row-main">
-                <span className="row-title">{confirmKey ? 'Nochmal tippen zum Entfernen' : 'Schlüssel entfernen'}</span>
-                <span className="row-sub">Schaltet den Coach aus</span>
+                <span className="row-title">{confirmModel ? 'Nochmal tippen zum Löschen' : 'KI vom iPhone löschen'}</span>
+                <span className="row-sub">Macht etwa {modelSizeText()} frei</span>
               </span>
             </button>
           )}
@@ -238,7 +252,7 @@ export function SettingsScreen() {
           </>
         ) : (
           <p className="hint-text section-note">
-            Erzählst du dem Coach von Vorlieben, Unverträglichkeiten oder deinem Tagesablauf, merkt er sich das. Die Notizen stehen dann hier.
+            Schreib dem Coach „Merk dir …“, zum Beispiel „Merk dir, dass ich keinen Fisch mag“. Er denkt dann bei seinen Antworten daran, und die Notiz steht hier.
           </p>
         )}
       </section>
@@ -275,7 +289,7 @@ export function SettingsScreen() {
                 return;
               }
               s.resetAll();
-              idbDel(CONVO_KEY).catch(() => {});
+              idbDel(CHAT_KEY).catch(() => {});
               useUI.getState().setTab('home');
             }}
           >
@@ -305,7 +319,7 @@ export function SettingsScreen() {
         <Info size={16} />
         <p>
           Alle Daten bleiben auf diesem Gerät. Nur Barcodes und Suchbegriffe gehen an Open Food Facts, die offene Datenbank für
-          Nährwerte. Wenn du den Coach nutzt, gehen deine Einträge, seine Notizen und deine Fotos an Anthropic. Kalorien- und Bedarfswerte sind Schätzungen und ersetzen keine ärztliche Beratung.
+          Nährwerte. Die KI des Coachs läuft auf dem Gerät: Sie wird einmal von Hugging Face geladen, deine Daten gehen dabei nirgendwohin. Kalorien- und Bedarfswerte sind Schätzungen und ersetzen keine ärztliche Beratung.
         </p>
       </section>
     </div>

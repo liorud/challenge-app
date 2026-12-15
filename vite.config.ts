@@ -38,6 +38,9 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Startbildschirme lädt iOS selbst, die müssen nicht offline gespeichert werden
         globIgnores: ['**/splash/**'],
+        // Die Bibliothek für die KI des Coachs ist gut 6 MB groß und soll offline da sein.
+        // Sie wird nur neu geladen, wenn sie sich ändert, nicht bei jedem Update der App.
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.hostname.endsWith('openfoodfacts.org') && url.pathname.includes('/images/'),
@@ -51,5 +54,7 @@ export default defineConfig(({ mode }) => ({
   // Eigene Icons als eigene Dateien ausliefern statt ins JS einzubetten;
   // der Service Worker speichert sie trotzdem für offline.
   build: { assetsInlineLimit: (file: string) => (file.replace(/\\/g, '/').includes('/assets/icons/') ? false : undefined) },
+  // Die KI des Coachs rechnet in einem Worker, der selbst Module nachlädt
+  worker: { format: 'es' },
   server: { host: true }
 }));

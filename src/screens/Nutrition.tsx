@@ -13,7 +13,7 @@ import { burnedOn, foodsOn, isPending, sumFoods, totalsByDay } from '../lib/stat
 import type { FoodEntry } from '../lib/types';
 import { useStore } from '../store/useStore';
 import { useUI } from '../store/useUI';
-import { mealForNow } from './Home';
+import { mealForNow } from '../features/nutrition/meals';
 
 export function Nutrition() {
   const s = useStore();

@@ -1,71 +1,18 @@
-import type Anthropic from '@anthropic-ai/sdk';
-import { ArrowUp, Camera, Check, RotateCcw, Square, X } from 'lucide-react';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Field } from '../../components/Form';
+import { ArrowUp, Check, RotateCcw, Square } from 'lucide-react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
-import { shrinkImage } from '../../lib/coach/image';
-import { looksLikeKey, useCoachKey } from '../../lib/coach/key';
-import { parseFood, parseNote, type FoodInput } from '../../lib/coach/tools';
+import { cancelUnload, loadEngine, modelMb, modelSize, modelSizeText, refreshStatus, scheduleUnload, switchToSmallModel, useEngine } from '../../lib/coach/engine';
+import type { FoodProposal } from '../../lib/coach/food';
 import { dateFromKey, todayKey, weekdayLong } from '../../lib/date';
-import { fmt1, fmt2, fmtInt } from '../../lib/format';
+import { fmt1, fmtInt } from '../../lib/format';
 import { plural } from '../../lib/portions';
 import { useStore } from '../../store/useStore';
 import { useUI } from '../../store/useUI';
 import { MEAL_LABEL } from '../nutrition/meals';
-import { useCoach, type Convo } from './useCoach';
-
-type Item =
-  | { kind: 'user'; key: string; text: string; images: string[] }
-  | { kind: 'coach'; key: string; text: string }
-  | { kind: 'food'; key: string; id: string; input: FoodInput; status: 'open' | 'saved' | 'skipped' }
-  | { kind: 'note'; key: string; text: string };
+import { useCoach, type CoachItem } from './useCoach';
 
 const dayName = (d: string) => (d === todayKey() ? 'heute' : `${weekdayLong(d)}, ${dateFromKey(d).getDate()}.${dateFromKey(d).getMonth() + 1}.`);
-
-/** Der Verlauf, wie er im Chat erscheint: ohne Stand der App, Denkschritte und Werkzeug-Ergebnisse */
-function toItems(c: Convo): Item[] {
-  const items: Item[] = [];
-  c.messages.forEach((m, i) => {
-    if (typeof m.content === 'string') {
-      if (m.role !== 'system') items.push({ kind: m.role === 'user' ? 'user' : 'coach', key: `${i}`, text: m.content, images: [] } as Item);
-      return;
-    }
-    if (m.role === 'user') {
-      const blocks = m.content as Anthropic.Beta.BetaContentBlockParam[];
-      const text = blocks
-        .filter((b): b is Anthropic.Beta.BetaTextBlockParam => b.type === 'text' && !b.text.startsWith('<app_stand>'))
-        .map((b) => b.text)
-        .join('\n');
-      const images = blocks.flatMap((b) => (b.type === 'image' && b.source.type === 'base64' ? [b.source.data] : []));
-      if (text || images.length) items.push({ kind: 'user', key: `${i}`, text, images });
-      return;
-    }
-    if (m.role !== 'assistant') return;
-    let text = '';
-    const flush = (j: number) => {
-      if (text.trim()) items.push({ kind: 'coach', key: `${i}-${j}`, text: text.trim() });
-      text = '';
-    };
-    (m.content as Anthropic.Beta.BetaContentBlockParam[]).forEach((b, j) => {
-      if (b.type === 'text') text += b.text;
-      if (b.type !== 'tool_use') return;
-      flush(j);
-      if (b.name === 'essen_eintragen') {
-        const input = parseFood(b.input);
-        if (input) items.push({ kind: 'food', key: b.id, id: b.id, input, status: c.decisions[b.id] ?? 'open' });
-      } else if (b.name === 'merken') {
-        const note = parseNote(b.input);
-        if (note) items.push({ kind: 'note', key: b.id, text: `Gemerkt: ${note}` });
-      } else if (b.name === 'tag_ansehen') {
-        const date = (b.input as { date?: string }).date;
-        if (date) items.push({ kind: 'note', key: b.id, text: `Hat sich ${dayName(date)} angesehen` });
-      }
-    });
-    flush(-1);
-  });
-  return items;
-}
 
 /** **fett**, Absätze und Listen mit „- “, mehr Markdown schreibt der Coach nicht */
 function inline(text: string) {
@@ -105,30 +52,27 @@ function RichText({ text }: { text: string }) {
   return <>{blocks}</>;
 }
 
-function FoodCard({ item, onDecide }: { item: Extract<Item, { kind: 'food' }>; onDecide: (save: boolean) => void }) {
-  const { input, status } = item;
-  const date = input.date ?? todayKey();
-  const kcal = input.entries.reduce((n, e) => n + e.kcal, 0);
-  const protein = input.entries.reduce((n, e) => n + e.protein, 0);
-  const meals = [...new Set(input.entries.map((e) => MEAL_LABEL[e.meal]))].join(' und ');
-  const time = input.entries.find((e) => e.time)?.time;
+function FoodCard({ proposal, status, onDecide }: { proposal: FoodProposal; status: 'open' | 'saved' | 'skipped'; onDecide: (save: boolean) => void }) {
+  const kcal = proposal.entries.reduce((n, e) => n + e.kcal, 0);
+  const protein = proposal.entries.reduce((n, e) => n + e.protein, 0);
   return (
     <div className={`coach-food glass ${status}`}>
       <p className="coach-food-head">
         <Icon name="cutlery" size={16} />
         <span>
-          {meals}, {dayName(date)}
-          {time ? ` um ${time}` : ''}
+          {MEAL_LABEL[proposal.meal]}, {dayName(proposal.date)}
+          {proposal.time ? ` um ${proposal.time}` : ''}
         </span>
       </p>
       <ul className="coach-food-list">
-        {input.entries.map((e, i) => (
+        {proposal.entries.map((e, i) => (
           <li key={i}>
             <span className="coach-food-name">
               {e.name}
               <small>
-                {e.pieces ? `${fmt1(e.pieces)} ${plural(e.pieceLabel ?? 'Stück', e.pieces <= 1 ? 1 : e.pieces)}, ` : ''}
+                {e.pieces ? `${fmt1(e.pieces.n)} ${plural(e.pieces.label, e.pieces.n <= 1 ? 1 : e.pieces.n)}, ` : ''}
                 {fmtInt(e.grams)} {e.unit}
+                {e.estimated ? ', geschätzt' : ''}
               </small>
             </span>
             <span className="num">{fmtInt(e.kcal)} kcal</span>
@@ -162,100 +106,146 @@ function FoodCard({ item, onDecide }: { item: Extract<Item, { kind: 'food' }>; o
   );
 }
 
-function KeySetup() {
-  const setKey = useCoachKey((s) => s.setKey);
-  const [value, setValue] = useState('');
-  const ok = looksLikeKey(value);
+/** Alles vor dem ersten Gespräch: Gerät prüfen, Modell laden, starten */
+function Setup() {
+  const { status, progress, mb, error, downsized } = useEngine();
+  const start = () => loadEngine().catch(() => {});
+  const smaller = () => {
+    switchToSmallModel();
+    start();
+  };
+  const size = modelMb();
+  const busy = status === 'downloading' || status === 'loading';
+
   return (
     <div className="stack coach-setup">
       <span className="coach-avatar big">
         <Icon name="ai" size={26} />
       </span>
       <h3 className="coach-setup-title">Dein persönlicher Coach</h3>
-      <p>
-        Der Coach ist Claude, eine KI von Anthropic. Er kennt dein Profil, deine Ziele und alles, was du einträgst. Er beantwortet Fragen zu
-        Essen, Training und Schlaf und trägt Essen für dich ein, auch von einem Foto.
-      </p>
-      <p className="hint-text">
-        Dafür braucht die App einen eigenen API-Schlüssel von Anthropic. Bezahlt wird pro Nachricht, meist 2 bis 5 Cent, mit Foto etwas mehr.
-      </p>
-      <ol className="coach-steps">
-        <li>In der Anthropic Console anmelden und unter Billing Guthaben aufladen, zum Beispiel 5 $.</li>
-        <li>Unter API Keys einen Schlüssel erstellen und kopieren.</li>
-        <li>Hier einfügen und speichern.</li>
-      </ol>
-      <a className="btn btn-glass glass btn-block coach-link" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">
-        Anthropic Console öffnen
-      </a>
-      <Field label="API-Schlüssel">
-        <div className="input-wrap">
-          <input
-            className="input"
-            type="password"
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="sk-ant-…"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </div>
-      </Field>
-      {value && !ok && <p className="hint-text warn">Ein Schlüssel beginnt mit sk-ant- und ist ziemlich lang.</p>}
-      <button className="btn btn-primary btn-block" disabled={!ok} onClick={() => setKey(value)}>
-        Schlüssel speichern
-      </button>
-      <p className="hint-text">
-        Der Schlüssel bleibt nur auf diesem Gerät und kommt nicht ins Backup. Für die Antworten schickt die App deine Einträge, die Notizen des
-        Coachs und deine Fotos an Anthropic. Leg in der Console am besten ein monatliches Ausgabenlimit fest.
-      </p>
+
+      {status === 'unsupported' ? (
+        <>
+          <p>Der Coach ist eine KI, die direkt auf deinem iPhone läuft. Dafür braucht das iPhone iOS 26 oder neuer.</p>
+          <p className="hint-text">Unter Einstellungen, Allgemein, Softwareupdate kannst du nachsehen. Nach dem Update funktioniert der Coach hier.</p>
+        </>
+      ) : busy || status === 'stored' || status === 'checking' ? (
+        <>
+          <p>{status === 'downloading' ? 'Der Coach wird geladen. Lass die App dabei offen.' : 'Der Coach wird gestartet.'}</p>
+          <div className="coach-progress">
+            <div className="bar" style={{ color: 'var(--carbs)' }}>
+              <span style={{ width: `${Math.round(progress * 100)}%` }} />
+            </div>
+            <p className="hint-text num">
+              {status === 'downloading' && mb > 0 ? `${fmtInt(mb)} von etwa ${fmtInt(size)} MB` : `${Math.round(progress * 100)} %`}
+            </p>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>
+            Er kennt deine Ziele und alles, was du einträgst. Er beantwortet Fragen zu Essen, Training und Schlaf und trägt Essen für dich ein, wenn
+            du schreibst, was du gegessen hast.
+          </p>
+          <p>
+            Die KI läuft direkt auf deinem iPhone. Das kostet nichts und braucht kein Konto, und was du schreibst, bleibt auf dem Gerät. Sie ist
+            kleiner als große Chat-KIs, antwortet also einfacher und kann sich auch mal irren.
+          </p>
+          <p className="hint-text">
+            Dafür lädt die App einmal etwa {modelSizeText()} herunter, am besten im WLAN. Danach geht der
+            Coach auch offline.
+          </p>
+          {downsized && (
+            <p className="hint-text warn">Die größere KI hat nicht in den Arbeitsspeicher gepasst. Darum nimmt die App jetzt eine kleinere.</p>
+          )}
+          {error && <p className="hint-text warn">{error}</p>}
+          <button className="btn btn-primary btn-block" onClick={start}>
+            {error ? 'Nochmal versuchen' : 'Coach laden'}
+          </button>
+          {error && modelSize() === 'large' && (
+            <button className="btn btn-glass glass btn-block" onClick={smaller}>
+              Kleinere KI probieren
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
 const SUGGESTIONS = ['Was soll ich heute noch essen?', 'Wie lief meine Woche?', 'Wie komme ich auf mein Protein?'];
 
-function Intro({ name, onPick, onPhoto }: { name: string; onPick: (q: string) => void; onPhoto: () => void }) {
+function Intro({ name, onPick, onFood }: { name: string; onPick: (q: string) => void; onFood: () => void }) {
   return (
     <div className="coach-intro">
       <span className="coach-avatar big">
         <Icon name="ai" size={26} />
       </span>
       <p className="coach-hello">Hi {name}! Ich kenne deine Ziele und alles, was du einträgst.</p>
-      <p className="hint-text">Frag mich etwas oder schick ein Foto von deinem Essen, dann trage ich es für dich ein.</p>
+      <p className="hint-text">
+        Frag mich etwas oder schreib, was du gegessen hast, zum Beispiel „2 Brötchen mit Käse“. Mit „Merk dir …“ merke ich mir etwas über dich.
+      </p>
       <div className="coach-suggest">
         {SUGGESTIONS.map((q) => (
           <button key={q} className="chip" onClick={() => onPick(q)}>
             {q}
           </button>
         ))}
-        <button className="chip" onClick={onPhoto}>
-          <Camera size={15} /> Foto vom Essen
+        <button className="chip" onClick={onFood}>
+          <Icon name="cutlery" size={15} /> Essen eintragen
         </button>
       </div>
     </div>
   );
 }
 
+function Message({ item, onDecide }: { item: CoachItem; onDecide: (save: boolean) => void }) {
+  switch (item.kind) {
+    case 'user':
+      return (
+        <div className="coach-msg me">
+          <div className="coach-bubble">{item.text}</div>
+        </div>
+      );
+    case 'coach':
+      return (
+        <div className="coach-msg">
+          <div className="coach-bubble">
+            <RichText text={item.text} />
+          </div>
+        </div>
+      );
+    case 'food':
+      return <FoodCard proposal={item.proposal} status={item.status} onDecide={onDecide} />;
+    case 'note':
+      return <p className="coach-note">{item.text}</p>;
+  }
+}
+
 export function CoachSheet() {
-  const { close, toast } = useUI();
-  const apiKey = useCoachKey((s) => s.key);
-  const setKey = useCoachKey((s) => s.setKey);
+  const { close } = useUI();
+  const status = useEngine((s) => s.status);
   const name = useStore((s) => s.profile?.name ?? '');
-  const { convo, busy, live, error, load, send, retry, stop, decide, reset } = useCoach();
+  const { convo, busy, phase, live, error, load, send, retry, stop, decide, reset } = useCoach();
   const [text, setText] = useState('');
-  const [images, setImages] = useState<string[]>([]);
   const [confirmNew, setConfirmNew] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
+  // Beim Öffnen: Gespräch laden, KI starten, falls sie schon da ist. Nach dem Schließen gibt sie den Speicher bald frei.
   useEffect(() => {
     load();
+    cancelUnload();
+    refreshStatus();
+    return () => scheduleUnload();
   }, [load]);
 
-  const items = useMemo(() => toItems(convo), [convo]);
+  // Ist die KI schon heruntergeladen, startet sie von selbst, auch nach einem Absturz
+  useEffect(() => {
+    if (status === 'stored') loadEngine().catch(() => {});
+  }, [status]);
+
+  const items = convo.items;
 
   // Immer die neueste Nachricht zeigen
   useEffect(() => {
@@ -278,23 +268,19 @@ export function CoachSheet() {
 
   const submit = (q = text) => {
     const msg = q.trim();
-    if (busy || (!msg && !images.length)) return;
-    send(msg, images);
+    if (busy || !msg) return;
+    send(msg);
     setText('');
-    setImages([]);
   };
 
-  const onFiles = async (files: FileList | null) => {
-    if (!files) return;
-    const room = 3 - images.length;
-    try {
-      const shrunk = await Promise.all([...files].slice(0, room).map((f) => shrinkImage(f)));
-      setImages((prev) => [...prev, ...shrunk].slice(0, 3));
-      inputRef.current?.focus();
-    } catch {
-      toast({ title: 'Foto ließ sich nicht öffnen', body: 'Versuch es mit einem anderen Foto.' });
-    }
-    if (fileRef.current) fileRef.current.value = '';
+  const startFood = () => {
+    setText('Ich hatte ');
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
   };
 
   const startNew = () => {
@@ -303,15 +289,15 @@ export function CoachSheet() {
     reset();
   };
 
-  if (!apiKey) {
+  if (status !== 'ready') {
     return (
       <Sheet title="KI-Coach" onClose={close} tall>
-        <KeySetup />
+        <Setup />
       </Sheet>
     );
   }
 
-  const canSend = !busy && (text.trim().length > 0 || images.length > 0);
+  const canSend = !busy && text.trim().length > 0;
 
   return (
     <Sheet
@@ -328,28 +314,13 @@ export function CoachSheet() {
       }
       footer={
         <div className="coach-compose">
-          {images.length > 0 && (
-            <div className="coach-attach">
-              {images.map((data, i) => (
-                <div key={i} className="coach-thumb">
-                  <img src={`data:image/jpeg;base64,${data}`} alt={`Foto ${i + 1}`} />
-                  <button aria-label="Foto entfernen" onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}>
-                    <X size={13} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
           <div className="coach-bar">
-            <button className="icon-btn plain" aria-label="Foto hinzufügen" onClick={() => fileRef.current?.click()} disabled={images.length >= 3}>
-              <Camera size={20} />
-            </button>
             <textarea
               ref={inputRef}
               className="coach-input"
               rows={1}
               value={text}
-              placeholder={images.length ? 'Was ist das? (optional)' : 'Frag deinen Coach'}
+              placeholder="Frag deinen Coach"
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 // Am Computer schickt Enter ab, Umschalt+Enter macht eine neue Zeile
@@ -359,7 +330,7 @@ export function CoachSheet() {
                 }
               }}
             />
-            {busy ? (
+            {busy && phase === 'writing' ? (
               <button className="icon-btn accent" aria-label="Antwort stoppen" onClick={stop}>
                 <Square size={15} fill="currentColor" />
               </button>
@@ -369,45 +340,14 @@ export function CoachSheet() {
               </button>
             )}
           </div>
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
         </div>
       }
     >
       <div className="coach-thread">
-        {items.length === 0 && !busy && <Intro name={name} onPick={(q) => submit(q)} onPhoto={() => fileRef.current?.click()} />}
-        {items.map((it) => {
-          switch (it.kind) {
-            case 'user':
-              return (
-                <div key={it.key} className="coach-msg me">
-                  {it.images.length > 0 && (
-                    <div className="coach-photos">
-                      {it.images.map((data, i) => (
-                        <img key={i} src={`data:image/jpeg;base64,${data}`} alt="Dein Foto" />
-                      ))}
-                    </div>
-                  )}
-                  {it.text && <div className="coach-bubble">{it.text}</div>}
-                </div>
-              );
-            case 'coach':
-              return (
-                <div key={it.key} className="coach-msg">
-                  <div className="coach-bubble">
-                    <RichText text={it.text} />
-                  </div>
-                </div>
-              );
-            case 'food':
-              return <FoodCard key={it.key} item={it} onDecide={(save) => decide(it.id, save)} />;
-            case 'note':
-              return (
-                <p key={it.key} className="coach-note">
-                  {it.text}
-                </p>
-              );
-          }
-        })}
+        {items.length === 0 && !busy && <Intro name={name} onPick={(q) => submit(q)} onFood={startFood} />}
+        {items.map((it) => (
+          <Message key={it.id} item={it} onDecide={(save) => decide(it.id, save)} />
+        ))}
         {busy && (
           <div className="coach-msg">
             {live ? (
@@ -415,7 +355,7 @@ export function CoachSheet() {
                 <RichText text={live} />
               </div>
             ) : (
-              <div className="coach-typing" aria-label="Der Coach schreibt">
+              <div className="coach-typing" aria-label={phase === 'food' ? 'Der Coach erkennt dein Essen' : 'Der Coach denkt nach'}>
                 <span />
                 <span />
                 <span />
@@ -431,18 +371,10 @@ export function CoachSheet() {
                 <RotateCcw size={15} /> Nochmal versuchen
               </button>
             )}
-            {error.key && (
-              <button className="btn btn-glass glass btn-small" onClick={() => setKey(null)}>
-                Schlüssel ändern
-              </button>
-            )}
           </div>
         )}
-        {convo.cost >= 0.005 && <p className="coach-cost">Dieses Gespräch hat bisher etwa {fmtUsd(convo.cost)} gekostet.</p>}
         <div ref={endRef} />
       </div>
     </Sheet>
   );
 }
-
-const fmtUsd = (usd: number) => `${fmt2(usd)} $`;

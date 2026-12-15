@@ -1,139 +1,193 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import { create } from 'zustand';
-import { costOf, describeError, makeClient, streamReply, type Msg } from '../../lib/coach/api';
-import { dayDetail, snapshotBody, snapshotHeader } from '../../lib/coach/context';
-import { CONVO_KEY, idbDel, idbGet, idbSet } from '../../lib/coach/db';
-import { useCoachKey } from '../../lib/coach/key';
-import { invalid, parseDate, parseFood, parseNote } from '../../lib/coach/tools';
-import { todayKey } from '../../lib/date';
+import { appAnswer } from '../../lib/coach/answers';
+import { looksLikeFood, recognizeFood, type FoodProposal } from '../../lib/coach/food';
+import { CHAT_KEY, idbDel, idbGet, idbSet, OLD_KEYS } from '../../lib/coach/db';
+import { stopChat, streamChat, unloadEngine, useEngine, type Msg } from '../../lib/coach/engine';
+import { snapshot } from '../../lib/coach/snapshot';
+import { todayKey, uid } from '../../lib/date';
 import { fmtInt } from '../../lib/format';
 import { useStore } from '../../store/useStore';
 import { useUI } from '../../store/useUI';
-import { isFuture, suggestTime } from '../nutrition/meals';
+import { isFuture, MEAL_TO, suggestTime } from '../nutrition/meals';
 
-type ToolResult = Anthropic.Beta.BetaToolResultBlockParam;
-type Block = Anthropic.Beta.BetaContentBlockParam;
+export type CoachItem =
+  | { kind: 'user'; id: string; text: string }
+  | { kind: 'coach'; id: string; text: string }
+  | { kind: 'food'; id: string; proposal: FoodProposal; status: 'open' | 'saved' | 'skipped' }
+  | { kind: 'note'; id: string; text: string };
 
 export interface Convo {
-  messages: Msg[];
-  /** Ergebnisse von Werkzeugen, die mit der nächsten Nachricht mitgehen */
-  pending: ToolResult[];
-  /** Was aus den Essensvorschlägen wurde, nach ID des Werkzeugaufrufs */
-  decisions: Record<string, 'saved' | 'skipped'>;
-  /** Der zuletzt geschickte Stand der App, ohne Uhrzeit */
-  lastBody?: string;
-  /** Ungefähre Kosten in US-Dollar */
-  cost: number;
+  items: CoachItem[];
   updated: string;
 }
 
 export interface CoachError {
   text: string;
   retry: boolean;
-  key?: boolean;
 }
 
-const fresh = (): Convo => ({ messages: [], pending: [], decisions: {}, cost: 0, updated: new Date().toISOString() });
+const fresh = (): Convo => ({ items: [], updated: new Date().toISOString() });
 
 /** Ein neuer Tag nach längerer Pause beginnt ein neues Gespräch. Deine Einträge kennt der Coach trotzdem. */
 const stale = (c: Convo) =>
-  c.updated.slice(0, 10) !== new Date().toISOString().slice(0, 10) && Date.now() - Date.parse(c.updated) > 6 * 3600_000;
+  !Array.isArray(c.items) ||
+  (c.updated.slice(0, 10) !== new Date().toISOString().slice(0, 10) && Date.now() - Date.parse(c.updated) > 6 * 3600_000);
 
-const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Was gerade passiert, für die Anzeige */
+export type Phase = 'idle' | 'food' | 'thinking' | 'writing';
+
+function systemPrompt() {
+  const p = useStore.getState().profile;
+  const name = p?.name || 'die Person';
+  const young = p && p.age < 18;
+  return [
+    `Du bist der persönliche Coach in einer Fitness- und Ernährungs-App und sprichst mit ${name}.`,
+    'Antworte auf Deutsch, per du und freundlich, in höchstens 3 kurzen, einfachen Sätzen. Komm direkt zur Sache, ohne Einleitung.',
+    'Die Daten aus der App stehen in der Nachricht. Nutze nur diese Zahlen und erfinde keine.',
+    'Du bist kein Arzt: Bei Schmerzen, Krankheit oder Medikamenten rätst du, zum Arzt zu gehen.',
+    'Rate nie zu Crash-Diäten, Fasten oder weniger Essen als im Tagesziel.',
+    ...(young ? [`${name} ist ${p.age} und wächst noch.`] : [])
+  ].join(' ');
+}
+
+/** Klingt die Nachricht wie eine Nachfrage zur letzten Antwort? */
+const FOLLOW_UP = /^(und|aber|warum|wieso|weshalb|echt|wirklich|ok|okay|was meinst|wie meinst|dann|also|genauer|erklär|und wenn|was ist mit|was wenn)\b/i;
+const isFollowUp = (text: string) => FOLLOW_UP.test(text.trim()) || text.trim().split(/\s+/).length <= 3;
+
+/**
+ * Die letzte Frage und Antwort als Verlauf für die KI, aber nur bei Nachfragen. Sonst kopiert
+ * die kleine KI gern Sätze aus ihren alten Antworten. Essenskarten werden zu einem Satz.
+ */
+function history(items: CoachItem[], text: string): Msg[] {
+  if (!isFollowUp(text)) return [];
+  const msgs: Msg[] = [];
+  for (const it of items.slice(-3, -1)) {
+    if (it.kind === 'user') msgs.push({ role: 'user', content: it.text });
+    else if (it.kind === 'coach') msgs.push({ role: 'assistant', content: it.text });
+    else if (it.kind === 'food') {
+      const kcal = it.proposal.entries.reduce((n, e) => n + e.kcal, 0);
+      const what = it.proposal.entries.map((e) => e.name).join(', ');
+      const done = it.status === 'saved' ? 'eingetragen' : it.status === 'skipped' ? 'nicht eingetragen' : 'noch nicht bestätigt';
+      msgs.push({ role: 'assistant', content: `Vorschlag zum Eintragen: ${what}, zusammen ${fmtInt(kcal)} kcal (${done}).` });
+    }
+  }
+  // Die KI erwartet abwechselnd Person und Coach, beginnend mit der Person
+  const merged: Msg[] = [];
+  for (const m of msgs) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === m.role) last.content = `${last.content}\n${m.content}`;
+    else merged.push({ ...m } as Msg);
+  }
+  while (merged[0]?.role === 'assistant') merged.shift();
+  while (merged[merged.length - 1]?.role === 'user') merged.pop();
+  return merged;
+}
+
+const NOTE = /^\s*merk(?:e)?\s+dir\s*[:,]?\s*(.+)$/i;
+
+/**
+ * Macht aus „dass ich keinen Fisch mag“ einen ganzen Satz: „Ich mag keinen Fisch.“
+ * Im Nebensatz steht das Verb am Ende, im Hauptsatz an zweiter Stelle.
+ */
+export function noteText(raw: string) {
+  let text = raw.trim().replace(/[.!\s]+$/, '');
+  const clause = text.match(/^(?:dass|das)\s+(.+)$/i);
+  if (clause) {
+    const words = clause[1].split(/\s+/);
+    const subject = /^(mein|meine|meinen|meiner|unser|unsere)$/i.test(words[0]) ? 2 : 1;
+    if (words.length > subject + 1) {
+      const verb = words.pop()!;
+      words.splice(subject, 0, verb);
+    }
+    text = words.join(' ');
+  }
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+}
 
 interface CoachState {
   convo: Convo;
   busy: boolean;
-  /** Text der Antwort, die gerade hereinkommt */
+  phase: Phase;
+  /** Text der Antwort, die gerade entsteht */
   live: string;
   error: CoachError | null;
   load: () => Promise<void>;
-  send: (text: string, images: string[]) => Promise<void>;
+  send: (text: string) => Promise<void>;
   retry: () => Promise<void>;
   stop: () => void;
-  decide: (toolUseId: string, save: boolean) => void;
+  decide: (id: string, save: boolean) => void;
   reset: () => void;
 }
-
-let controller: AbortController | null = null;
 
 export const useCoach = create<CoachState>((set, get) => {
   const persist = () => {
     const convo = { ...get().convo, updated: new Date().toISOString() };
     set({ convo });
-    idbSet(CONVO_KEY, convo).catch((e) => console.warn('Gespräch nicht gespeichert', e));
+    idbSet(CHAT_KEY, convo).catch((e) => console.warn('Gespräch nicht gespeichert', e));
   };
-  const update = (fn: (c: Convo) => Convo) => set((s) => ({ convo: fn(s.convo) }));
+  const push = (item: CoachItem) => set((s) => ({ convo: { ...s.convo, items: [...s.convo.items, item] } }));
 
-  /** Holt Antworten, bis der Coach fertig ist oder auf eine Bestätigung wartet */
-  async function run() {
-    const key = useCoachKey.getState().key;
-    if (!key) return;
-    const client = makeClient(key);
-    controller = new AbortController();
-    set({ busy: true, live: '', error: null });
+  /** Antwort der KI auf die letzte Nachricht. Die Daten stehen direkt bei der Frage, das versteht die kleine KI am besten. */
+  async function answer(text: string) {
+    set({ phase: 'thinking', live: '' });
+    const data = snapshot(useStore.getState());
+    const messages: Msg[] = [
+      { role: 'system', content: systemPrompt() },
+      ...history(get().convo.items, text),
+      { role: 'user', content: `Daten aus der App:\n${data}\n\nFrage: ${text}` }
+    ];
+    const reply = await streamChat(messages, (t) => set({ live: t, phase: 'writing' }));
+    if (reply) push({ kind: 'coach', id: uid(), text: reply });
+  }
+
+  async function handle(text: string) {
+    set({ busy: true, error: null, live: '' });
     try {
-      for (let round = 0; round < 8; round++) {
-        let live = '';
-        const msg = await streamReply(
-          client,
-          get().convo.messages,
-          (d) => {
-            live += d;
-            set({ live });
-          },
-          controller.signal
-        );
-        update((c) => ({ ...c, cost: c.cost + costOf(msg.usage) }));
-
-        // Eine Ablehnung kann einen Werkzeugaufruf mitten in der Eingabe abschneiden: nichts davon ausführen
-        if (msg.stop_reason === 'refusal') {
-          set({ error: { text: 'Darauf kann der Coach nicht antworten. Versuch es mit einer anderen Frage.', retry: false } });
-          return;
-        }
-        const calls = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
-        if (msg.stop_reason === 'max_tokens' && calls.length) {
-          set({ error: { text: 'Die Antwort wurde abgeschnitten. Versuch es nochmal.', retry: true } });
-          return;
-        }
-        update((c) => ({ ...c, messages: [...c.messages, { role: 'assistant', content: msg.content }] }));
-        set({ live: '' });
-        if (msg.stop_reason !== 'tool_use' || !calls.length) return;
-
-        const results: ToolResult[] = [];
-        let waiting = false;
-        for (const call of calls) {
-          const fail = (content: string): ToolResult => ({ type: 'tool_result', tool_use_id: call.id, is_error: true, content });
-          if (call.name === 'essen_eintragen') {
-            // Wartet auf „Eintragen“ oder „Nicht eintragen“
-            if (parseFood(call.input)) waiting = true;
-            else results.push(fail(invalid(call.input)));
-          } else if (call.name === 'tag_ansehen') {
-            const date = parseDate(call.input);
-            if (date) results.push({ type: 'tool_result', tool_use_id: call.id, content: `${date}:\n${dayDetail(useStore.getState(), date)}` });
-            else results.push(fail(invalid(call.input)));
-          } else if (call.name === 'merken') {
-            const note = parseNote(call.input);
-            if (note) {
-              useStore.getState().addCoachNote(note);
-              results.push({ type: 'tool_result', tool_use_id: call.id, content: 'Gemerkt.' });
-            } else results.push(fail(invalid(call.input)));
-          } else {
-            results.push(fail('Dieses Werkzeug gibt es nicht.'));
-          }
-        }
-        if (waiting) {
-          update((c) => ({ ...c, pending: [...c.pending, ...results] }));
-          return;
-        }
-        update((c) => ({ ...c, messages: [...c.messages, { role: 'user', content: results }] }));
+      const note = text.match(NOTE);
+      if (note) {
+        const fact = noteText(note[1]);
+        useStore.getState().addCoachNote(fact.slice(0, 200));
+        push({ kind: 'note', id: uid(), text: `Gemerkt: ${fact}` });
+        return;
       }
+
+      const aiReady = useEngine.getState().status === 'ready';
+      const { library } = useStore.getState();
+      if (looksLikeFood(text, library)) {
+        set({ phase: 'food' });
+        const proposal = await recognizeFood(text, library, aiReady);
+        if (proposal) {
+          const missing = proposal.unknown.length ? ` ${proposal.unknown.join(', ')} kenne ich nicht, das kannst du selbst eintragen.` : '';
+          const guessed = proposal.entries.some((e) => e.estimated) ? ' Was ich geschätzt habe, steht dabei.' : '';
+          push({ kind: 'coach', id: uid(), text: `Das habe ich erkannt.${guessed}${missing}` });
+          push({ kind: 'food', id: uid(), proposal, status: 'open' });
+          // Steht noch eine Frage dabei, antwortet der Coach zusätzlich
+          if (!text.includes('?') || !aiReady) return;
+        }
+      }
+
+      // Häufige Fragen beantwortet die App selbst, mit genauen Zahlen
+      const fixed = appAnswer(text, useStore.getState());
+      if (fixed) {
+        push({ kind: 'coach', id: uid(), text: fixed });
+        return;
+      }
+
+      if (!aiReady) {
+        push({ kind: 'coach', id: uid(), text: 'Dafür muss die KI erst gestartet sein. Schließ den Coach und öffne ihn nochmal.' });
+        return;
+      }
+      await answer(text);
     } catch (err) {
-      const e = describeError(err);
-      if (e) set({ error: e });
+      console.warn('Coach-Fehler', err);
+      // Nach einem Absturz startet die KI beim nächsten Mal neu
+      await unloadEngine().catch(() => {});
+      set({ error: { text: 'Die KI ist gerade ausgestiegen. Versuch es nochmal.', retry: true } });
     } finally {
-      controller = null;
-      set({ busy: false, live: '' });
+      const partial = get().live.trim();
+      // Abgebrochene Antworten bleiben stehen, soweit sie schon da waren
+      if (partial && get().convo.items[get().convo.items.length - 1]?.kind === 'user') push({ kind: 'coach', id: uid(), text: partial });
+      set({ busy: false, phase: 'idle', live: '' });
       persist();
     }
   }
@@ -141,13 +195,15 @@ export const useCoach = create<CoachState>((set, get) => {
   return {
     convo: fresh(),
     busy: false,
+    phase: 'idle',
     live: '',
     error: null,
 
     load: async () => {
       if (get().busy) return;
       try {
-        const saved = await idbGet<Convo>(CONVO_KEY);
+        for (const k of OLD_KEYS) idbDel(k).catch(() => {});
+        const saved = await idbGet<Convo>(CHAT_KEY);
         if (get().busy) return;
         set({ convo: saved && !stale(saved) ? saved : fresh() });
       } catch (e) {
@@ -155,102 +211,69 @@ export const useCoach = create<CoachState>((set, get) => {
       }
     },
 
-    send: async (text, images) => {
-      if (get().busy || (!text && !images.length)) return;
-      const c = structuredClone(get().convo);
-      const content: Block[] = [];
-
-      // Offene Werkzeugaufrufe abschließen: wer weiterschreibt, hat den Vorschlag nicht bestätigt
-      const last = c.messages[c.messages.length - 1];
-      if (last?.role === 'assistant' && Array.isArray(last.content)) {
-        const answered = new Set(c.pending.map((r) => r.tool_use_id));
-        for (const b of last.content) {
-          if (b.type !== 'tool_use' || answered.has(b.id)) continue;
-          c.pending.push({ type: 'tool_result', tool_use_id: b.id, content: 'Nicht eingetragen: Die Person hat nicht bestätigt und stattdessen weitergeschrieben.' });
-          c.decisions[b.id] = 'skipped';
-        }
-      }
-      content.push(...c.pending);
-      c.pending = [];
-
-      const s = useStore.getState();
-      const body = snapshotBody(s);
-      const stand = body === c.lastBody ? 'Sonst unverändert seit dem letzten Stand.' : body;
-      content.push({ type: 'text', text: `<app_stand>\n${snapshotHeader()}\n${stand}\n</app_stand>` });
-      c.lastBody = body;
-
-      for (const data of images) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } });
-      if (text) content.push({ type: 'text', text });
-      c.messages.push({ role: 'user', content });
-      set({ convo: c, error: null });
+    send: async (text) => {
+      const msg = text.trim();
+      if (get().busy || !msg) return;
+      push({ kind: 'user', id: uid(), text: msg });
       persist();
-      await run();
+      await handle(msg);
     },
 
     retry: async () => {
-      if (!get().busy) await run();
+      if (get().busy) return;
+      const last = [...get().convo.items].reverse().find((i) => i.kind === 'user');
+      if (last && last.kind === 'user') await handle(last.text);
     },
 
-    stop: () => controller?.abort(),
+    stop: () => stopChat(),
 
     decide: (id, save) => {
-      const c = get().convo;
-      if (c.decisions[id]) return;
-      const call = c.messages
-        .flatMap((m) => (m.role === 'assistant' && Array.isArray(m.content) ? m.content : []))
-        .find((b): b is Anthropic.Beta.BetaToolUseBlockParam => b.type === 'tool_use' && b.id === id);
-      const input = call && parseFood(call.input);
-      if (!input) return;
-
-      let content = 'Nicht eingetragen: Die Person hat den Vorschlag abgelehnt.';
+      const item = get().convo.items.find((i) => i.id === id);
+      if (!item || item.kind !== 'food' || item.status !== 'open') return;
       if (save) {
-        const date = input.date ?? todayKey();
-        const { addFood } = useStore.getState();
-        let planned: string | undefined;
-        for (const e of input.entries) {
-          // Ohne eigene Uhrzeit gilt die einer anderen Zeile derselben Mahlzeit
-          const time = e.time ?? input.entries.find((x) => x.meal === e.meal && x.time)?.time ?? suggestTime(date, e.meal);
-          const later = date > todayKey() || isFuture(date, time);
-          if (later) planned = time;
+        const { date, meal, entries } = item.proposal;
+        const time = item.proposal.time ?? suggestTime(date, meal);
+        const later = isFuture(date, time) || date > todayKey();
+        const { addFood, saveLibraryItem } = useStore.getState();
+        for (const e of entries) {
+          const saved = e.item ? saveLibraryItem(e.item) : undefined;
           addFood({
             date,
             time,
-            meal: e.meal,
+            meal,
             name: e.name,
-            grams: r1(e.grams),
+            brand: e.item?.brand,
+            grams: e.grams,
             unit: e.unit,
-            pieces: e.pieces ? { n: e.pieces, label: e.pieceLabel ?? 'Stück' } : undefined,
+            itemId: saved?.id,
+            pieces: e.pieces,
             planned: later || undefined,
-            naturalSugar: e.naturalSugar || undefined,
-            kcal: Math.round(e.kcal),
-            protein: r1(e.protein),
-            carbs: r1(e.carbs),
-            fat: r1(e.fat),
-            fiber: e.fiber === undefined ? undefined : r1(e.fiber),
-            sugar: e.sugar === undefined ? undefined : r1(e.sugar)
+            naturalSugar: e.naturalSugar,
+            kcal: e.kcal,
+            protein: e.protein,
+            carbs: e.carbs,
+            fat: e.fat,
+            fiber: e.fiber,
+            sugar: e.sugar,
+            satFat: e.satFat,
+            salt: e.salt,
+            potassium: e.potassium
           });
         }
-        const kcal = input.entries.reduce((n, e) => n + e.kcal, 0);
-        content = `Eingetragen für ${date}: ${input.entries.length} ${input.entries.length === 1 ? 'Eintrag' : 'Einträge'}, zusammen ${Math.round(kcal)} kcal.${
-          planned ? ` Vorgemerkt für ${planned} Uhr, zählt ab dann.` : ''
-        }`;
-        useUI.getState().toast({
-          title: planned ? `Vorgemerkt für ${planned} Uhr` : 'Eingetragen',
-          body: `${input.entries.map((e) => e.name).join(', ')}, ${fmtInt(kcal)} kcal`
-        });
+        const kcal = entries.reduce((n, e) => n + e.kcal, 0);
+        const body = `${entries.map((e) => e.name).join(', ')}, ${fmtInt(kcal)} kcal`;
+        useUI.getState().toast(later ? { title: `Vorgemerkt für ${time} Uhr`, body: `${body}. Zählt ab dann.` } : { title: `${MEAL_TO[meal]} hinzugefügt`, body });
       }
-      update((cv) => ({
-        ...cv,
-        pending: [...cv.pending, { type: 'tool_result', tool_use_id: id, content }],
-        decisions: { ...cv.decisions, [id]: save ? 'saved' : 'skipped' }
+      set((s) => ({
+        convo: { ...s.convo, items: s.convo.items.map((i) => (i.id === id && i.kind === 'food' ? { ...i, status: save ? 'saved' : 'skipped' } : i)) }
       }));
       persist();
     },
 
     reset: () => {
-      controller?.abort();
+      stopChat();
       set({ convo: fresh(), error: null, live: '' });
-      idbDel(CONVO_KEY).catch(() => {});
+      idbDel(CHAT_KEY).catch(() => {});
     }
   };
 });

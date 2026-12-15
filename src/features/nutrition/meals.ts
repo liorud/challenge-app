@@ -37,5 +37,14 @@ export function suggestTime(date: DayKey, meal: MealType) {
   return now > MEAL_END[meal] ? usual : now;
 }
 
+/** Welche Mahlzeit gerade dran ist */
+export const mealForNow = (): MealType => {
+  const h = Number(nowTime().slice(0, 2));
+  if (h < 11) return 'breakfast';
+  if (h < 15) return 'lunch';
+  if (h < 17) return 'snack';
+  return 'dinner';
+};
+
 /** Heute mit einer Uhrzeit, die noch kommt: wird vorgemerkt */
 export const isFuture = (date: DayKey, time: string) => date === todayKey() && time > nowTime();

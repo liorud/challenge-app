@@ -12,20 +12,14 @@ import { GoalCard } from '../features/home/GoalCard';
 import { MealIdeas } from '../features/home/MealIdeas';
 import { PlannedCard } from '../features/home/PlannedCard';
 import { glassSize, trackedNutrients } from '../lib/nutrients';
-import { addDays, daysBetween, formatLong, greeting, nowTime, todayKey, weekdayShort } from '../lib/date';
+import { addDays, daysBetween, formatLong, greeting, todayKey, weekdayShort } from '../lib/date';
 import { fmt1, fmtHoursMin, fmtInt } from '../lib/format';
 import { activeDays, burnedOn, currentStreak, foodsOn, sumFoods, thisWeekStart, totalsByDay, workoutsInWeek } from '../lib/stats';
-import type { MealType } from '../lib/types';
 import { useStore } from '../store/useStore';
 import { useUI } from '../store/useUI';
 
-export const mealForNow = (): MealType => {
-  const h = Number(nowTime().slice(0, 2));
-  if (h < 11) return 'breakfast';
-  if (h < 15) return 'lunch';
-  if (h < 17) return 'snack';
-  return 'dinner';
-};
+import { mealForNow } from '../features/nutrition/meals';
+export { mealForNow };
 
 // Die Ziffern rollen nur beim ersten Öffnen der App ein
 let introPlayed = false;
@@ -139,7 +133,7 @@ export function Home() {
         </span>
         <span className="coach-entry-main">
           <span className="coach-entry-title">Dein Coach</span>
-          <span className="coach-entry-sub">Frag etwas oder schick ein Foto vom Essen</span>
+          <span className="coach-entry-sub">Frag etwas oder schreib, was du gegessen hast</span>
         </span>
         <ChevronRight size={18} className="coach-entry-chev" />
       </button>

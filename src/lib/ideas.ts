@@ -1,5 +1,6 @@
 import { BASIC_ITEMS } from './basics';
 import { addDays, formatDayMonth, timeToMinutes, weekdayLong } from './date';
+import { avoidFilter } from './dislikes';
 import { trackedNutrients } from './nutrients';
 import { scaleNutrients } from './openfoodfacts';
 import { pieceOf } from './portions';
@@ -204,6 +205,10 @@ export function planDay(s: DataState, today: DayKey, nowMin: number): { slots: S
   const uses = new Map(s.library.map((l) => [l.id, l.uses]));
   const familiar = (items: IdeaItem[]) => items.reduce((a, i) => a + Math.min(1, (uses.get(i.item.id) ?? 0) / 3), 0) / items.length;
 
+  // Was du dir beim Coach als „mag ich nicht“ oder „vertrage ich nicht“ gemerkt hast, kommt nicht vor
+  const avoids = avoidFilter(s.coachNotes);
+  const avoided = (t: Template) => avoids(t.name) || t.items.some(([id]) => avoids(BY_ID.get(`basic-${id}`)?.name ?? ''));
+
   const shareSum = meals.reduce((a, m) => a + SHARE[m], 0) + (meals.includes('snack') ? 0 : SHARE.snack);
   const used = new Set<string>();
   const slots: Slot[] = [];
@@ -221,7 +226,7 @@ export function planDay(s: DataState, today: DayKey, nowMin: number): { slots: S
 
     const candidates: { idea: Idea; score: number }[] = [];
     for (const t of TEMPLATES) {
-      if (!t.meals.includes(meal) || !fits(t.diet, diet)) continue;
+      if (!t.meals.includes(meal) || !fits(t.diet, diet) || avoided(t)) continue;
       const base = sumItems(build(t, 1));
       const f = Math.min(1.6, Math.max(0.6, need.kcal / base.kcal));
       const items = build(t, f);

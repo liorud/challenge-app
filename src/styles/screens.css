@@ -2063,14 +2063,6 @@
   line-height: 1.45;
 }
 
-.coach-steps {
-  margin: 0;
-  padding-left: 22px;
-  display: grid;
-  gap: 6px;
-  line-height: 1.4;
-}
-
 .coach-thread {
   display: flex;
   flex-direction: column;
@@ -2158,27 +2150,6 @@
 
 .coach-bubble strong {
   font-weight: 650;
-}
-
-.coach-photos {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-  max-width: 80%;
-}
-
-.coach-photos img {
-  width: 132px;
-  height: 132px;
-  object-fit: cover;
-  border-radius: 16px;
-}
-
-.coach-photos img:only-child {
-  width: 200px;
-  height: auto;
-  max-height: 260px;
 }
 
 .coach-note {
@@ -2325,12 +2296,6 @@
   gap: 6px;
 }
 
-.coach-cost {
-  align-self: center;
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
 .coach-sheet .sheet-footer {
   padding-top: 8px;
 }
@@ -2338,36 +2303,6 @@
 .coach-compose {
   display: grid;
   gap: 8px;
-}
-
-.coach-attach {
-  display: flex;
-  gap: 8px;
-}
-
-.coach-thumb {
-  position: relative;
-}
-
-.coach-thumb img {
-  display: block;
-  width: 60px;
-  height: 60px;
-  object-fit: cover;
-  border-radius: 12px;
-}
-
-.coach-thumb button {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--primary-bg);
-  color: var(--primary-ink);
 }
 
 .coach-bar {
@@ -2415,6 +2350,8 @@
   align-items: center;
 }
 
-.coach-link {
-  text-decoration: none;
+.coach-progress {
+  justify-self: stretch;
+  display: grid;
+  gap: 8px;
 }
