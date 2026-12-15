@@ -14,6 +14,7 @@ import type {
   Profile,
   Settings,
   SleepEntry,
+  StepsEntry,
   StrengthWorkout,
   WeightEntry
 } from '../lib/types';
@@ -29,6 +30,7 @@ export interface DataState {
   customExercises: string[];
   sleep: SleepEntry[];
   water: Record<DayKey, number>;
+  steps: Record<DayKey, StepsEntry>;
   weights: WeightEntry[];
   unlocked: Record<string, string>;
   settings: Settings;
@@ -57,6 +59,8 @@ interface Actions {
   saveSleep: (e: SleepEntry) => void;
   removeSleep: (date: DayKey) => void;
   addWater: (date: DayKey, ml: number) => void;
+  /** null löscht den Eintrag */
+  setSteps: (date: DayKey, n: number | null) => void;
   logWeight: (date: DayKey, kg: number) => void;
   removeWeight: (date: DayKey) => void;
 
@@ -77,13 +81,14 @@ const initial: DataState = {
   customExercises: [],
   sleep: [],
   water: {},
+  steps: {},
   weights: [],
   unlocked: {},
   settings: { theme: 'system', addExerciseKcal: false, forceMotion: true }
 };
 
 /** Ergänzt Felder, die ältere Daten oder Backups noch nicht haben */
-const upgrade = (s: DataState): DataState => ({ ...s, goals: completeGoals(s.goals ?? initial.goals) });
+const upgrade = (s: DataState): DataState => ({ ...s, steps: s.steps ?? {}, goals: completeGoals(s.goals ?? initial.goals) });
 
 const sortByDate = <T extends { date: string; time?: string }>(arr: T[]) =>
   [...arr].sort((a, b) => (b.date + (b.time ?? '')).localeCompare(a.date + (a.time ?? '')));
@@ -129,7 +134,7 @@ export const useStore = create<DataState & Actions>()(
         set((s) => {
           const now = new Date().toISOString();
           const time = date === todayKey() ? nowTime() : undefined;
-          const copies = entries.map(({ id: _id, createdAt: _c, scanned: _s, ...e }) => ({
+          const copies = entries.map(({ id: _id, createdAt: _c, scanned: _s, planned: _p, ...e }) => ({
             ...e,
             id: uid(),
             date,
@@ -181,6 +186,13 @@ export const useStore = create<DataState & Actions>()(
 
       addWater: (date, ml) =>
         set((s) => ({ water: { ...s.water, [date]: Math.max(0, (s.water[date] ?? 0) + ml) } })),
+      setSteps: (date, n) =>
+        set((s) => {
+          const steps = { ...s.steps };
+          if (n === null) delete steps[date];
+          else steps[date] = { n, time: date === todayKey() ? nowTime() : '23:59' };
+          return { steps };
+        }),
 
       logWeight: (date, kg) =>
         set((s) => {
@@ -230,8 +242,8 @@ export const useStore = create<DataState & Actions>()(
         return s;
       },
       partialize: (s) => {
-        const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, weights, unlocked, settings } = s;
-        return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, weights, unlocked, settings };
+        const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, weights, unlocked, settings } = s;
+        return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, weights, unlocked, settings };
       }
     }
   )
@@ -239,6 +251,6 @@ export const useStore = create<DataState & Actions>()(
 
 export const exportableState = (): DataState => {
   const s = useStore.getState();
-  const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, weights, unlocked, settings } = s;
-  return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, weights, unlocked, settings };
+  const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, weights, unlocked, settings } = s;
+  return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, weights, unlocked, settings };
 };

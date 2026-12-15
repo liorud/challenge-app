@@ -1,4 +1,5 @@
 import { BASIC_ITEMS, BASIC_TERMS, matchScore, norm } from './basics';
+import { plural } from './portions';
 import type { FoodItem } from './types';
 
 /**
@@ -16,12 +17,14 @@ export interface QuickLine {
   amount: string;
   /** Menge stand ausdrücklich da */
   explicit: boolean;
+  /** In Stück gezählt, z. B. 3 Waffeln */
+  pieces?: { n: number; label: string };
 }
 
 const NUMBER_WORDS: Record<string, number> = {
   ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, eins: 1,
   zwei: 2, drei: 3, vier: 4, funf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10,
-  halb: 0.5, halbe: 0.5, halben: 0.5, halbes: 0.5, anderthalb: 1.5, eineinhalb: 1.5, paar: 2
+  halb: 0.5, halbe: 0.5, halben: 0.5, halber: 0.5, halbes: 0.5, anderthalb: 1.5, eineinhalb: 1.5, paar: 2
 };
 
 /** Gewicht und Volumen: Faktor zu g bzw. ml */
@@ -74,7 +77,7 @@ const fmtQty = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits:
 
 /** „2 Stück“ aus „1 Stück“, sonst „2 × 8 Stück“ */
 const portionText = (q: number, label: string) =>
-  label.startsWith('1 ') ? `${fmtQty(q)} ${label.slice(2)}` : q === 1 ? label : `${fmtQty(q)} × ${label}`;
+  label.startsWith('1 ') ? `${fmtQty(q)} ${plural(label.slice(2), q <= 1 ? 1 : q)}` : q === 1 ? label : `${fmtQty(q)} × ${label}`;
 
 /** Teilt den Text in Teile pro Lebensmittel */
 function segments(text: string) {
@@ -146,6 +149,9 @@ function parsePart(raw: string, cands: Candidate[], side = false): (QuickLine & 
   const serving = item.servingG ?? first?.g ?? 100;
   let grams: number;
   let amount: string;
+  let pieces: QuickLine['pieces'];
+  const asPieces = (pt: { label: string } | undefined) =>
+    pt && pt.label.startsWith('1 ') && size === 1 ? { n: q, label: pt.label.slice(2).replace(/\s*\(.*\)\s*$/, '') } : undefined;
   if (mass !== undefined) {
     grams = q * mass;
     amount = `${fmtQty(grams)} ${unit}`;
@@ -155,13 +161,15 @@ function parsePart(raw: string, cands: Candidate[], side = false): (QuickLine & 
     grams = q * per * size;
     const label = q === 1 && found ? portionText(1, found.label) : `${fmtQty(q)} ${portion.label}`;
     amount = `${label} · ${fmtQty(Math.round(grams))} ${unit}`;
+    pieces = asPieces(found);
   } else {
     // Nach „mit“ ist es eine Beilage: Milch im Kaffee ist ein Schuss, kein Glas
     const pick = (side && item.portions?.find((pt) => /schuss/i.test(pt.label))) || first;
     grams = q * (pick?.g ?? serving) * size;
     amount = `${portionText(q, pick?.label ?? '1 Portion')} · ${fmtQty(Math.round(grams))} ${unit}`;
+    pieces = asPieces(pick);
   }
-  return { food, item, grams: Math.round(grams), amount, explicit, score: match.score };
+  return { food, item, grams: Math.round(grams * 10) / 10, amount, explicit, pieces, score: match.score };
 }
 
 const strip = ({ score: _score, ...line }: QuickLine & { score: number }): QuickLine => line;

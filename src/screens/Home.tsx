@@ -9,6 +9,7 @@ import { BurnCard } from '../features/home/BurnCard';
 import { DayTimeline } from '../features/home/DayTimeline';
 import { ForYou } from '../features/home/ForYou';
 import { GoalCard } from '../features/home/GoalCard';
+import { PlannedCard } from '../features/home/PlannedCard';
 import { glassSize, trackedNutrients } from '../lib/nutrients';
 import { addDays, daysBetween, formatLong, greeting, nowTime, todayKey, weekdayShort } from '../lib/date';
 import { fmt1, fmtHoursMin, fmtInt } from '../lib/format';
@@ -130,6 +131,8 @@ export function Home() {
           <span>Training</span>
         </button>
       </div>
+
+      <PlannedCard />
 
       <ForYou today={today} meal={meal} />
 

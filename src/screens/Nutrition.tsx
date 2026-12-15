@@ -8,7 +8,8 @@ import { DayBars } from '../components/Charts';
 import { MEAL_TO, MEALS } from '../features/nutrition/meals';
 import { addDays, formatLong, relativeDay, todayKey, weekdayShort } from '../lib/date';
 import { fmt1, fmtInt } from '../lib/format';
-import { burnedOn, foodsOn, sumFoods, totalsByDay } from '../lib/stats';
+import { amountText } from '../lib/portions';
+import { burnedOn, foodsOn, isPending, sumFoods, totalsByDay } from '../lib/stats';
 import type { FoodEntry } from '../lib/types';
 import { useStore } from '../store/useStore';
 import { useUI } from '../store/useUI';
@@ -123,7 +124,7 @@ export function Nutrition() {
       {/* Mahlzeiten */}
       {MEALS.map((m) => {
         const list = foods.filter((f) => f.meal === m.id);
-        const kcal = list.reduce((a, f) => a + f.kcal, 0);
+        const kcal = sumFoods(list).kcal;
         const prev = list.length ? null : previousMeal(s.foods, m.id, date);
         return (
           <section key={m.id} className="section meal">
@@ -133,11 +134,16 @@ export function Nutrition() {
             </div>
             <div className="list glass">
               {list.map((f) => (
-                <button key={f.id} className="row" onClick={() => editEntry(f)}>
+                <button key={f.id} className={`row ${isPending(f) ? 'pending' : ''}`} onClick={() => editEntry(f)}>
                   <span className="row-main">
                     <span className="row-title">{f.name}</span>
                     <span className="row-sub">
-                      {[f.grams ? `${fmt1(f.grams)} ${f.unit ?? 'g'}` : null, f.brand, `P ${fmt1(f.protein)}, K ${fmt1(f.carbs)}, F ${fmt1(f.fat)}`]
+                      {[
+                        isPending(f) ? `Vorgemerkt für ${f.time}` : f.time,
+                        amountText(f),
+                        f.brand,
+                        `P ${fmt1(f.protein)}, K ${fmt1(f.carbs)}, F ${fmt1(f.fat)}`
+                      ]
                         .filter(Boolean)
                         .join(', ')}
                     </span>

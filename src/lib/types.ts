@@ -87,8 +87,12 @@ export interface FoodItem {
   servingG?: number;
   /** Getränke werden in ml angegeben, Nährwerte gelten dann pro 100 ml */
   unit?: FoodUnit;
-  /** Übliche Portionen, die als Auswahl angeboten werden */
+  /** Übliche Portionen, die als Auswahl angeboten werden. Beginnt die erste mit „1 “, lässt es sich in Stück zählen. */
   portions?: Portion[];
+  /** Inhalt der ganzen Packung in g bzw. ml, falls bekannt */
+  packageG?: number;
+  /** Zuletzt in Gramm statt in Stück eingetragen */
+  inGrams?: boolean;
   /** off: Open Food Facts, basic: eingebaute Grundnahrungsmittel, custom: selbst angelegt */
   source: 'off' | 'custom' | 'basic';
   uses: number;
@@ -110,6 +114,10 @@ export interface FoodEntry {
   barcode?: string;
   /** Per Kamera gescannt (für Erfolge) */
   scanned?: boolean;
+  /** In Stück eingetragen, z. B. 3 Stück oder 2 Scheiben */
+  pieces?: { n: number; label: string };
+  /** Vorgemerkt: zählt erst ab der Uhrzeit, danach fragt die App, ob du es gegessen hast */
+  planned?: boolean;
   kcal: number;
   protein: number;
   carbs: number;
@@ -157,6 +165,13 @@ export interface StrengthWorkout {
   exercises: StrengthExercise[];
   kcal: number;
   note?: string;
+}
+
+/** Schritte eines Tages, abgelesen z. B. aus der Health-App */
+export interface StepsEntry {
+  n: number;
+  /** Uhrzeit, zu der die Zahl galt */
+  time: string;
 }
 
 export interface SleepEntry {

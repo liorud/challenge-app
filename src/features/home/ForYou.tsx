@@ -36,6 +36,9 @@ export function ForYou({ today, meal }: { today: DayKey; meal: MealType }) {
       case 'open-weight':
         open({ kind: 'weight' });
         break;
+      case 'open-steps':
+        open({ kind: 'steps' });
+        break;
       case 'add-water':
         s.addWater(today, a.ml);
         break;

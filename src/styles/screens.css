@@ -1809,3 +1809,130 @@
   line-height: 1.45;
   color: var(--ink-2);
 }
+
+/* ───────── Menge: Stück oder Gramm, Uhrzeit ───────── */
+.amount-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+}
+
+.unit-switch .seg {
+  min-width: 150px;
+}
+
+.unit-switch .seg-item {
+  min-height: 30px;
+  font-size: 14px;
+}
+
+.count-chip {
+  min-width: 46px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.link-btn.inline {
+  font-size: inherit;
+}
+
+.count-offer {
+  justify-self: start;
+  padding: 2px 4px;
+  font-size: 15px;
+}
+
+.piece-setup {
+  display: grid;
+  gap: 12px;
+}
+
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.time-row .input-wrap {
+  flex: 1;
+}
+
+/* Vorgemerkt, Zeit noch nicht erreicht: zählt noch nicht */
+.row.pending .row-main,
+.row.pending .row-end {
+  opacity: 0.55;
+}
+
+/* Vorgemerktes Essen bestätigen */
+.planned {
+  display: grid;
+  gap: 12px;
+}
+
+.planned-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.planned-title {
+  font-weight: 650;
+  font-size: 17px;
+}
+
+.planned .hint-text {
+  padding: 0;
+}
+
+.planned-actions {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 8px;
+}
+
+.planned-actions .btn {
+  padding: 0 8px;
+}
+
+/* Schritte in der Verbrauchskarte */
+.burn-steps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+}
+
+.burn-steps > svg:first-child,
+.burn-steps > .icon:first-child {
+  color: var(--burn-daily);
+}
+
+.burn-steps-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.burn-steps-hint {
+  font-size: 13px;
+}
+
+.steps-result {
+  padding: 0 4px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.steps-result strong {
+  color: var(--ink);
+}

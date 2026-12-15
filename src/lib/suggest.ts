@@ -35,6 +35,7 @@ export type TipAction =
   | { kind: 'open-strength' }
   | { kind: 'open-fitness' }
   | { kind: 'open-weight' }
+  | { kind: 'open-steps' }
   | { kind: 'add-water'; ml: number }
   | { kind: 'apply-tdee'; tdee: number };
 
@@ -192,7 +193,20 @@ export function buildTips(s: DataState, today: DayKey, meal: MealType): Tip[] {
     });
   }
 
-  // 8. Länger nicht gewogen, wenn das Gewicht Teil des Ziels ist
+  // 8. Abends die Schritte, wenn du sie schon einmal eingetragen hast
+  const stepDays = Object.keys(s.steps ?? {});
+  if (hour >= 19 && !s.steps?.[today] && stepDays.length > 0) {
+    tips.push({
+      id: 'steps',
+      icon: 'footprint',
+      color: 'var(--burn-daily)',
+      title: 'Wie viele Schritte heute?',
+      body: 'Trag die Zahl aus der Health-App ein, dann stimmt dein Verbrauch für heute genauer.',
+      action: { label: 'Schritte eintragen', do: { kind: 'open-steps' } }
+    });
+  }
+
+  // 9. Länger nicht gewogen, wenn das Gewicht Teil des Ziels ist
   const lastWeigh = s.weights[0]?.date;
   if ((losesWeight(p.goal) || p.goal === 'gain') && (!lastWeigh || daysBetween(lastWeigh, today) >= 7)) {
     tips.push({

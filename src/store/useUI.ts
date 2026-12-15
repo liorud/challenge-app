@@ -22,6 +22,7 @@ export type SheetSpec =
   | { kind: 'strength'; workout?: StrengthWorkout; template?: StrengthWorkout }
   | { kind: 'sleep'; date?: DayKey }
   | { kind: 'weight' }
+  | { kind: 'steps' }
   | { kind: 'profile' }
   | { kind: 'goals' };
 

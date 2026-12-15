@@ -2,14 +2,19 @@ import { useState } from 'react';
 import { Thumb } from '../../components/Thumb';
 import { Field, NumberInput, Segmented } from '../../components/Form';
 import { Sheet } from '../../components/Sheet';
-import { nowTime, relativeDay, todayKey } from '../../lib/date';
+import { relativeDay } from '../../lib/date';
 import { fmt1, fmtInt } from '../../lib/format';
 import { EXTRA, extraText, trackedNutrients } from '../../lib/nutrients';
 import { scaleNutrients } from '../../lib/openfoodfacts';
-import type { DayKey, FoodEntry, FoodItem, MealType } from '../../lib/types';
+import { pieceOf, plural, withPiece, type Piece } from '../../lib/portions';
+import type { DayKey, FoodEntry, FoodItem, FoodUnit, MealType } from '../../lib/types';
 import { useStore } from '../../store/useStore';
 import { useUI } from '../../store/useUI';
-import { MEAL_OPTIONS, MEAL_TO, MEALS } from './meals';
+import { EatenAt } from './EatenAt';
+import { isFuture, MEAL_OPTIONS, MEAL_TO, suggestTime } from './meals';
+
+/** Schnellauswahl beim Zählen */
+const COUNTS = [0.5, 1, 2, 3, 4, 5, 6];
 
 export function ProductSheet({
   item,
@@ -29,12 +34,41 @@ export function ProductSheet({
   const { closeAll, close, toast } = useUI();
   const unit = item.unit ?? 'g';
   const drink = unit === 'ml';
-  const [grams, setGrams] = useState<number | undefined>(entry?.grams ?? item.servingG ?? (drink ? 250 : 100));
-  const [meal, setMeal] = useState<MealType>(entry?.meal ?? initialMeal);
 
-  const g = grams ?? 0;
+  // Zählen statt wiegen, wenn das Lebensmittel ein Stückgewicht kennt
+  const [piece, setPiece] = useState<Piece | undefined>(() => pieceOf(item));
+  const [pieceChanged, setPieceChanged] = useState(false);
+  const [packageG, setPackageG] = useState(item.packageG);
+  const [mode, setMode] = useState<'pieces' | 'grams'>(() => {
+    const pc = pieceOf(item);
+    if (!pc) return 'grams';
+    if (entry) return entry.pieces?.label === pc.label ? 'pieces' : 'grams';
+    return item.inGrams ? 'grams' : 'pieces';
+  });
+  const [count, setCount] = useState<number | undefined>(entry?.pieces?.n ?? 1);
+  const [grams, setGrams] = useState<number | undefined>(entry?.grams ?? item.servingG ?? pieceOf(item)?.g ?? (drink ? 250 : 100));
+  const [setup, setSetup] = useState(false);
+
+  const [meal, setMeal] = useState<MealType>(entry?.meal ?? initialMeal);
+  const [time, setTime] = useState(entry?.time ?? suggestTime(date, initialMeal));
+  const [timeTouched, setTimeTouched] = useState(!!entry);
+  const changeMeal = (m: MealType) => {
+    setMeal(m);
+    if (!timeTouched) setTime(suggestTime(date, m));
+  };
+
+  const counting = mode === 'pieces' && !!piece;
+  const g = Math.round((counting ? (count ?? 0) * piece!.g : (grams ?? 0)) * 10) / 10;
   const t = scaleNutrients(item.per100, g);
   const valid = g > 0;
+  const future = isFuture(date, time);
+
+  const switchMode = (m: 'pieces' | 'grams') => {
+    if (m === mode || !piece) return;
+    if (m === 'grams') setGrams(g || piece.g);
+    else setCount(Math.max(0.5, Math.round(((grams ?? piece.g) / piece.g) * 2) / 2));
+    setMode(m);
+  };
 
   // Bekannte Portionen zuerst („1 Stück, 55 g“, „2 Stück, 110 g“), dann runde Mengen
   const first = item.portions?.[0];
@@ -43,7 +77,7 @@ export function ProductSheet({
       ? [
           ...item.portions.map((pt) => ({ label: `${pt.label}, ${fmt1(pt.g)} ${unit}`, g: pt.g })),
           ...(first && first.label.startsWith('1 ')
-            ? [2, 3].map((n) => ({ label: `${n} ${first.label.slice(2)}, ${fmt1(first.g * n)} ${unit}`, g: first.g * n }))
+            ? [2, 3].map((n) => ({ label: `${n} ${plural(first.label.slice(2), n)}, ${fmt1(first.g * n)} ${unit}`, g: first.g * n }))
             : [])
         ]
       : item.servingG
@@ -54,10 +88,16 @@ export function ProductSheet({
 
   const save = () => {
     if (!valid) return;
-    const saved = saveLibraryItem(item);
+    const saved = saveLibraryItem({
+      ...item,
+      portions: piece && pieceChanged ? withPiece(item.portions, piece) : item.portions,
+      packageG,
+      inGrams: piece ? !counting : item.inGrams
+    });
     const data = {
       date,
       meal,
+      time,
       name: item.name,
       brand: item.brand,
       grams: g,
@@ -65,16 +105,19 @@ export function ProductSheet({
       itemId: saved.id,
       barcode: item.barcode,
       scanned: entry?.scanned ?? scanned,
+      pieces: counting ? { n: count!, label: piece!.label } : undefined,
+      planned: future || undefined,
       ...t
     };
-    if (entry) {
-      updateFood(entry.id, data);
-      toast({ title: 'Eintrag aktualisiert' });
-    } else {
-      const time = date === todayKey() ? nowTime() : MEALS.find((m) => m.id === meal)!.defaultTime;
-      addFood({ ...data, time });
-      toast({ title: `${MEAL_TO[meal]} hinzugefügt`, body: `${item.name}, ${fmtInt(t.kcal)} kcal` });
-    }
+    if (entry) updateFood(entry.id, data);
+    else addFood(data);
+    toast(
+      future
+        ? { title: `Vorgemerkt für ${time} Uhr`, body: `${item.name}, ${fmtInt(t.kcal)} kcal. Zählt ab dann.` }
+        : entry
+          ? { title: 'Eintrag aktualisiert' }
+          : { title: `${MEAL_TO[meal]} hinzugefügt`, body: `${item.name}, ${fmtInt(t.kcal)} kcal` }
+    );
     closeAll();
   };
 
@@ -98,7 +141,7 @@ export function ProductSheet({
       tall
       footer={
         <button className="btn btn-primary btn-block" onClick={save} disabled={!valid}>
-          {entry ? 'Änderungen speichern' : `${MEAL_TO[meal]} hinzufügen`}
+          {future ? `Für ${time} Uhr vormerken` : entry ? 'Änderungen speichern' : `${MEAL_TO[meal]} hinzufügen`}
         </button>
       }
     >
@@ -140,20 +183,93 @@ export function ProductSheet({
           </div>
         </div>
 
-        <Field label="Menge">
-          <NumberInput value={grams} onChange={setGrams} unit={unit} decimal big />
-        </Field>
-        <div className="chips">
-          {presets.map((pr) => (
-            <button key={pr.label} className="chip" aria-pressed={g === pr.g} onClick={() => setGrams(pr.g)}>
-              {pr.label}
-            </button>
-          ))}
+        <div className="field">
+          <div className="amount-head">
+            <span className="field-label">Menge</span>
+            {piece && (
+              <div className="unit-switch">
+                <Segmented
+                  value={mode}
+                  onChange={switchMode}
+                  ariaLabel="Menge angeben in"
+                  options={[
+                    { value: 'pieces', label: plural(piece.label, 2) },
+                    { value: 'grams', label: unit }
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+          {counting ? (
+            <NumberInput value={count} onChange={setCount} unit={plural(piece!.label, count === 1 || count === 0.5 ? 1 : 2)} decimal big ariaLabel="Anzahl" />
+          ) : (
+            <NumberInput value={grams} onChange={setGrams} unit={unit} decimal big ariaLabel="Menge" />
+          )}
         </div>
+        {counting ? (
+          <>
+            <div className="chips">
+              {COUNTS.map((n) => (
+                <button key={n} className="chip count-chip" aria-pressed={count === n} onClick={() => setCount(n)}>
+                  {n === 0.5 ? '½' : n}
+                </button>
+              ))}
+            </div>
+            <p className="hint-text">
+              1 {piece!.label} wiegt etwa {fmt1(piece!.g)} {unit}
+              {count && count !== 1 ? `, zusammen ${fmt1(g)} ${unit}` : ''}.{' '}
+              {!setup && (
+                <button className="link-btn inline" onClick={() => setSetup(true)}>
+                  Gewicht ändern
+                </button>
+              )}
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="chips">
+              {presets.map((pr) => (
+                <button key={pr.label} className="chip" aria-pressed={g === pr.g} onClick={() => setGrams(pr.g)}>
+                  {pr.label}
+                </button>
+              ))}
+            </div>
+            {!piece && !setup && (
+              <button className="link-btn count-offer" onClick={() => setSetup(true)}>
+                Lieber in Stück zählen
+              </button>
+            )}
+          </>
+        )}
+
+        {setup && (
+          <PieceSetup
+            unit={unit}
+            packageG={packageG}
+            current={piece}
+            onCancel={() => setSetup(false)}
+            onDone={(each, pkg) => {
+              setPiece({ label: piece?.label ?? 'Stück', g: each });
+              setPieceChanged(true);
+              if (pkg) setPackageG(pkg);
+              if (!counting) setCount(1);
+              setMode('pieces');
+              setSetup(false);
+            }}
+          />
+        )}
 
         <Field label="Mahlzeit">
-          <Segmented value={meal} onChange={setMeal} options={MEAL_OPTIONS} />
+          <Segmented value={meal} onChange={changeMeal} options={MEAL_OPTIONS} />
         </Field>
+        <EatenAt
+          date={date}
+          time={time}
+          onChange={(v) => {
+            setTime(v);
+            setTimeTouched(true);
+          }}
+        />
 
         <div className="glass card">
           <h3 className="card-title">Nährwerte pro 100 {unit}</h3>
@@ -189,5 +305,66 @@ export function ProductSheet({
         )}
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * Stückgewicht aus der Packung ausrechnen: 100 g mit 15 Waffeln sind 6,7 g pro Waffel.
+ * Die App merkt es sich für das nächste Mal.
+ */
+function PieceSetup({
+  unit,
+  packageG,
+  current,
+  onCancel,
+  onDone
+}: {
+  unit: FoodUnit;
+  packageG?: number;
+  current?: Piece;
+  onCancel: () => void;
+  onDone: (each: number, packageG?: number) => void;
+}) {
+  const [pkg, setPkg] = useState<number | undefined>(packageG);
+  const [n, setN] = useState<number | undefined>();
+  const [each, setEach] = useState<number | undefined>(current?.g);
+  const calc = pkg && n ? Math.round((pkg / n) * 10) / 10 : undefined;
+  const value = calc ?? each;
+  const name = current?.label ?? 'Stück';
+
+  return (
+    <div className="glass card piece-setup">
+      <h3 className="card-title">Wie schwer ist 1 {name}?</h3>
+      <p className="hint-text">
+        Auf der Packung steht oft, wie viel drin ist, z. B. „100 g, 15 Stück“. Die App rechnet es aus und merkt es sich.
+      </p>
+      <div className="grid-2">
+        <Field label="Ganze Packung">
+          <NumberInput value={pkg} onChange={setPkg} unit={unit} decimal />
+        </Field>
+        <Field label="Stück darin">
+          <NumberInput value={n} onChange={setN} unit="Stück" />
+        </Field>
+      </div>
+      <Field label={`1 ${name} wiegt`}>
+        <NumberInput
+          value={value}
+          onChange={(v) => {
+            setN(undefined);
+            setEach(v);
+          }}
+          unit={unit}
+          decimal
+        />
+      </Field>
+      <div className="grid-2">
+        <button className="btn btn-small btn-glass glass" onClick={onCancel}>
+          Abbrechen
+        </button>
+        <button className="btn btn-small btn-primary" disabled={!value} onClick={() => onDone(value!, pkg)}>
+          Übernehmen
+        </button>
+      </div>
+    </div>
   );
 }

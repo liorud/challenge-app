@@ -1,9 +1,10 @@
+import { packageFrom, pieceFromServing } from './portions';
 import type { FoodItem, FoodUnit, Nutrients } from './types';
 
 // Nährwertdaten: Open Food Facts (offene Datenbank, ODbL). Es wird nur der Barcode
 // bzw. der Suchbegriff übertragen.
 const FIELDS =
-  'code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity_unit,image_front_small_url';
+  'code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,image_front_small_url';
 
 type OffNutriments = Record<string, number | string | undefined>;
 
@@ -17,6 +18,7 @@ interface OffProduct {
   serving_quantity?: number | string;
   serving_size?: string;
   quantity?: string;
+  product_quantity?: number | string;
   product_quantity_unit?: string;
   image_front_small_url?: string;
 }
@@ -71,6 +73,9 @@ function toItem(p: OffProduct): FoodItem | null {
   const name = (p.product_name_de || p.product_name || p.generic_name || '').trim();
   if (!per100 || !name) return null;
   const serving = num(p.serving_quantity);
+  const servingG = serving && serving > 0 && serving < 2000 ? serving : undefined;
+  const piece = pieceFromServing(p.serving_size, servingG);
+  const pkg = num(p.product_quantity);
   return {
     id: `off-${p.code}`,
     name,
@@ -78,7 +83,9 @@ function toItem(p: OffProduct): FoodItem | null {
     barcode: p.code,
     imageUrl: p.image_front_small_url,
     per100,
-    servingG: serving && serving > 0 && serving < 2000 ? serving : undefined,
+    servingG,
+    portions: piece ? [piece] : undefined,
+    packageG: packageFrom(p.quantity, Number.isNaN(pkg) ? undefined : pkg),
     unit: unitOf(p),
     source: 'off',
     uses: 0,

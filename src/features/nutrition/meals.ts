@@ -1,4 +1,5 @@
-import type { MealType } from '../../lib/types';
+import { nowTime, todayKey } from '../../lib/date';
+import type { DayKey, MealType } from '../../lib/types';
 
 export const MEALS: { id: MealType; label: string; defaultTime: string }[] = [
   { id: 'breakfast', label: 'Frühstück', defaultTime: '08:00' },
@@ -21,3 +22,20 @@ export const MEAL_TO: Record<MealType, string> = {
   dinner: 'Zum Abendessen',
   snack: 'Zu den Snacks'
 };
+
+/** Bis wann man eine Mahlzeit üblicherweise isst. Danach ist ein Eintrag eher nachgetragen. */
+const MEAL_END: Record<MealType, string> = { breakfast: '10:30', lunch: '14:30', dinner: '23:00', snack: '24:00' };
+
+/**
+ * Uhrzeit für einen neuen Eintrag: heute meist jetzt. Wer nachmittags das Mittagessen
+ * nachträgt, bekommt die übliche Mittagszeit statt der aktuellen Uhrzeit.
+ */
+export function suggestTime(date: DayKey, meal: MealType) {
+  const usual = MEALS.find((m) => m.id === meal)!.defaultTime;
+  if (date !== todayKey()) return usual;
+  const now = nowTime();
+  return now > MEAL_END[meal] ? usual : now;
+}
+
+/** Heute mit einer Uhrzeit, die noch kommt: wird vorgemerkt */
+export const isFuture = (date: DayKey, time: string) => date === todayKey() && time > nowTime();

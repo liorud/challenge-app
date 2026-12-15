@@ -5,6 +5,7 @@ import { CardioSheet } from './fitness/CardioSheet';
 import { FitnessAddSheet } from './fitness/FitnessAddSheet';
 import { StrengthSheet } from './fitness/StrengthSheet';
 import { SleepSheet } from './home/SleepSheet';
+import { StepsSheet } from './home/StepsSheet';
 import { WeightSheet } from './home/WeightSheet';
 import { AddFoodSheet } from './nutrition/AddFoodSheet';
 import { ManualFoodSheet } from './nutrition/ManualFoodSheet';
@@ -39,6 +40,8 @@ function render(s: OpenSheet) {
       return <SleepSheet date={s.date} />;
     case 'weight':
       return <WeightSheet />;
+    case 'steps':
+      return <StepsSheet />;
     case 'profile':
       return <ProfileSheet />;
     case 'goals':

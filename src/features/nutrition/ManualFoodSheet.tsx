@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Field, NumberInput, Segmented, TextInput, Toggle } from '../../components/Form';
 import { Sheet } from '../../components/Sheet';
-import { nowTime, relativeDay, todayKey } from '../../lib/date';
+import { relativeDay } from '../../lib/date';
 import { fmtInt } from '../../lib/format';
 import { EXTRA, trackedNutrients } from '../../lib/nutrients';
 import { scaleNutrients } from '../../lib/openfoodfacts';
 import type { DayKey, ExtraNutrient, FoodEntry, MealType } from '../../lib/types';
 import { useStore } from '../../store/useStore';
 import { useUI } from '../../store/useUI';
-import { MEAL_OPTIONS, MEAL_TO, MEALS } from './meals';
+import { EatenAt } from './EatenAt';
+import { isFuture, MEAL_OPTIONS, MEAL_TO, suggestTime } from './meals';
 
 type Mode = 'total' | 'per100';
 
@@ -31,6 +32,13 @@ export function ManualFoodSheet({
   const { close, closeAll, toast } = useUI();
   const [mode, setMode] = useState<Mode>(barcode ? 'per100' : 'total');
   const [meal, setMeal] = useState<MealType>(entry?.meal ?? initialMeal);
+  const [time, setTime] = useState(entry?.time ?? suggestTime(date, initialMeal));
+  const [timeTouched, setTimeTouched] = useState(!!entry);
+  const changeMeal = (m: MealType) => {
+    setMeal(m);
+    if (!timeTouched) setTime(suggestTime(date, m));
+  };
+  const future = isFuture(date, time);
   const [name, setName] = useState(entry?.name ?? initialName ?? '');
   const [kcal, setKcal] = useState<number | undefined>(entry?.kcal);
   const [protein, setProtein] = useState<number | undefined>(entry?.protein);
@@ -64,14 +72,16 @@ export function ManualFoodSheet({
       });
       itemId = mode === 'per100' ? item.id : undefined;
     }
-    const data = { date, meal, name: label, grams: mode === 'per100' ? grams : undefined, itemId, barcode, ...totals };
-    if (entry) {
-      updateFood(entry.id, data);
-      toast({ title: 'Eintrag aktualisiert' });
-    } else {
-      addFood({ ...data, time: date === todayKey() ? nowTime() : MEALS.find((m) => m.id === meal)!.defaultTime });
-      toast({ title: `${MEAL_TO[meal]} hinzugefügt`, body: `${label}, ${fmtInt(totals.kcal)} kcal` });
-    }
+    const data = { date, meal, time, name: label, grams: mode === 'per100' ? grams : undefined, itemId, barcode, planned: future || undefined, ...totals };
+    if (entry) updateFood(entry.id, data);
+    else addFood(data);
+    toast(
+      future
+        ? { title: `Vorgemerkt für ${time} Uhr`, body: `${label}, ${fmtInt(totals.kcal)} kcal. Zählt ab dann.` }
+        : entry
+          ? { title: 'Eintrag aktualisiert' }
+          : { title: `${MEAL_TO[meal]} hinzugefügt`, body: `${label}, ${fmtInt(totals.kcal)} kcal` }
+    );
     closeAll();
   };
 
@@ -82,7 +92,7 @@ export function ManualFoodSheet({
       tall
       footer={
         <button className="btn btn-primary btn-block" onClick={save} disabled={!valid}>
-          {entry ? 'Änderungen speichern' : `${MEAL_TO[meal]} hinzufügen`}
+          {future ? `Für ${time} Uhr vormerken` : entry ? 'Änderungen speichern' : `${MEAL_TO[meal]} hinzufügen`}
         </button>
       }
     >
@@ -162,8 +172,16 @@ export function ManualFoodSheet({
         )}
 
         <Field label="Mahlzeit">
-          <Segmented value={meal} onChange={setMeal} options={MEAL_OPTIONS} />
+          <Segmented value={meal} onChange={changeMeal} options={MEAL_OPTIONS} />
         </Field>
+        <EatenAt
+          date={date}
+          time={time}
+          onChange={(v) => {
+            setTime(v);
+            setTimeTouched(true);
+          }}
+        />
 
         {entry && (
           <button

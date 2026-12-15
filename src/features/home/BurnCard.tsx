@@ -1,13 +1,17 @@
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Icon } from '../../components/Icon';
 import { burnToday } from '../../lib/burn';
 import { todayKey } from '../../lib/date';
 import { fmtInt } from '../../lib/format';
 import { foodsOn, sumFoods } from '../../lib/stats';
 import { useStore } from '../../store/useStore';
+import { useUI } from '../../store/useUI';
 
 /** Verbrauch heute, geschätzt und ohne Eintippen. Läuft jede Minute mit. */
 export function BurnCard() {
   const s = useStore();
+  const open = useUI((u) => u.open);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
@@ -22,6 +26,7 @@ export function BurnCard() {
     sleep: s.sleep,
     cardio: s.cardio,
     strength: s.strength,
+    steps: s.steps[today],
     today,
     now
   });
@@ -74,6 +79,21 @@ export function BurnCard() {
             </div>
           ))}
         </dl>
+
+        <button className="burn-steps" onClick={() => open({ kind: 'steps' })}>
+          <Icon name="footprint" size={18} />
+          <span className="burn-steps-main">
+            {burn.steps ? (
+              <>
+                <span className="num">{fmtInt(burn.steps.n)}</span> Schritte, etwa <span className="num">{fmtInt(burn.steps.kcal)}</span> kcal
+              </>
+            ) : (
+              'Schritte eintragen'
+            )}
+          </span>
+          <span className="faint burn-steps-hint">{burn.steps ? `um ${s.steps[today].time}` : 'macht es genauer'}</span>
+          <ChevronRight size={16} className="faint" />
+        </button>
 
         <p className="burn-note">
           {eaten > 0 &&

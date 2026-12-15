@@ -1,4 +1,4 @@
-import { addDays, daysBetween, startOfWeek, todayKey } from './date';
+import { addDays, daysBetween, keyFromDate, startOfWeek, todayKey } from './date';
 import { oneRepMax } from './calc';
 import type { CardioEntry, DayKey, FoodEntry, Goals, StrengthWorkout } from './types';
 import type { DataState } from '../store/useStore';
@@ -31,13 +31,31 @@ const addTo = (t: Totals, f: FoodEntry) => {
   return t;
 };
 
-export const sumFoods = (foods: FoodEntry[]): Totals => foods.reduce(addTo, emptyTotals());
+/**
+ * Vorgemerkt und die Uhrzeit ist noch nicht erreicht: zählt noch nicht.
+ * Danach zählt es, auch wenn du es noch nicht bestätigt hast.
+ */
+export const isPending = (f: FoodEntry, now = new Date()) => {
+  if (!f.planned) return false;
+  const today = keyFromDate(now);
+  if (f.date !== today) return f.date > today;
+  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return f.time > hhmm;
+};
+
+/** Summe ohne vorgemerkte Einträge, deren Zeit noch nicht da ist */
+export const sumFoods = (foods: FoodEntry[]): Totals => {
+  const now = new Date();
+  return foods.reduce((t, f) => (isPending(f, now) ? t : addTo(t, f)), emptyTotals());
+};
 
 export const foodsOn = (foods: FoodEntry[], date: DayKey) => foods.filter((f) => f.date === date);
 
 export const totalsByDay = (foods: FoodEntry[]) => {
   const map = new Map<DayKey, Totals>();
+  const now = new Date();
   for (const f of foods) {
+    if (isPending(f, now)) continue;
     map.set(f.date, addTo(map.get(f.date) ?? emptyTotals(), f));
   }
   return map;

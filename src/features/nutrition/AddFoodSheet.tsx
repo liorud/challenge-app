@@ -1,23 +1,30 @@
 import { ChevronRight, LoaderCircle, Search, X } from 'lucide-react';
 import { Icon } from '../../components/Icon';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Segmented } from '../../components/Form';
 import { Thumb } from '../../components/Thumb';
 import { Sheet } from '../../components/Sheet';
 import { searchBasics } from '../../lib/basics';
-import { nowTime, relativeDay, todayKey } from '../../lib/date';
+import { relativeDay } from '../../lib/date';
 import { fmt1, fmtInt } from '../../lib/format';
 import { scaleNutrients, searchProducts } from '../../lib/openfoodfacts';
 import { parseQuick, type QuickLine } from '../../lib/quickAdd';
 import type { DayKey, FoodItem, MealType } from '../../lib/types';
 import { useStore } from '../../store/useStore';
 import { useUI } from '../../store/useUI';
-import { MEAL_OPTIONS, MEAL_TO, MEALS } from './meals';
+import { EatenAt } from './EatenAt';
+import { isFuture, MEAL_OPTIONS, MEAL_TO, suggestTime } from './meals';
 
 export function AddFoodSheet({ date, meal: initialMeal }: { date: DayKey; meal: MealType }) {
   const { library, removeLibraryItem, addFood, saveLibraryItem } = useStore();
   const { close, closeAll, open, replace, toast } = useUI();
   const [meal, setMeal] = useState<MealType>(initialMeal);
+  const [time, setTime] = useState(() => suggestTime(date, initialMeal));
+  const [timeTouched, setTimeTouched] = useState(false);
+  const changeMeal = (m: MealType) => {
+    setMeal(m);
+    if (!timeTouched) setTime(suggestTime(date, m));
+  };
   const [q, setQ] = useState('');
   const [online, setOnline] = useState<{ q: string; items: FoodItem[] } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -68,7 +75,7 @@ export function AddFoodSheet({ date, meal: initialMeal }: { date: DayKey; meal: 
   const pick = (item: FoodItem) => open({ kind: 'product', item, date, meal });
 
   const addQuick = (lines: QuickLine[]) => {
-    const time = date === todayKey() ? nowTime() : MEALS.find((m) => m.id === meal)!.defaultTime;
+    const future = isFuture(date, time);
     for (const l of lines) {
       const saved = saveLibraryItem(l.item!);
       addFood({
@@ -80,11 +87,14 @@ export function AddFoodSheet({ date, meal: initialMeal }: { date: DayKey; meal: 
         grams: l.grams,
         unit: l.item!.unit ?? 'g',
         itemId: saved.id,
+        pieces: l.pieces,
+        planned: future || undefined,
         ...scaleNutrients(l.item!.per100, l.grams)
       });
     }
     const kcal = lines.reduce((s, l) => s + scaleNutrients(l.item!.per100, l.grams).kcal, 0);
-    toast({ title: `${MEAL_TO[meal]} hinzugefügt`, body: `${lines.map((l) => l.item!.name).join(', ')}, ${fmtInt(kcal)} kcal` });
+    const body = `${lines.map((l) => l.item!.name).join(', ')}, ${fmtInt(kcal)} kcal`;
+    toast(future ? { title: `Vorgemerkt für ${time} Uhr`, body: `${body}. Zählt ab dann.` } : { title: `${MEAL_TO[meal]} hinzugefügt`, body });
     closeAll();
   };
   const localIds = new Set(local.map((l) => l.barcode ?? l.id));
@@ -93,7 +103,7 @@ export function AddFoodSheet({ date, meal: initialMeal }: { date: DayKey; meal: 
   return (
     <Sheet title={`Essen, ${relativeDay(date).toLowerCase()}`} onClose={close} tall>
       <div className="stack">
-        <Segmented value={meal} onChange={setMeal} options={MEAL_OPTIONS} ariaLabel="Mahlzeit" />
+        <Segmented value={meal} onChange={changeMeal} options={MEAL_OPTIONS} ariaLabel="Mahlzeit" />
 
         <div className="input-wrap search">
           <Search size={18} />
@@ -112,7 +122,25 @@ export function AddFoodSheet({ date, meal: initialMeal }: { date: DayKey; meal: 
           )}
         </div>
 
-        {showQuick && <QuickCard lines={quick} onAdd={addQuick} mealLabel={MEAL_TO[meal]} />}
+        {showQuick && (
+          <QuickCard
+            lines={quick}
+            onAdd={addQuick}
+            mealLabel={MEAL_TO[meal]}
+            future={isFuture(date, time)}
+            time={time}
+            timeField={
+              <EatenAt
+                date={date}
+                time={time}
+                onChange={(v) => {
+                  setTime(v);
+                  setTimeTouched(true);
+                }}
+              />
+            }
+          />
+        )}
 
         {!q.trim() && (
           <div className="add-actions">
@@ -242,7 +270,21 @@ function FoodRowContent({ item }: { item: FoodItem }) {
 }
 
 /** Vorschau der Schnelleingabe mit einem Knopf für alles */
-function QuickCard({ lines, onAdd, mealLabel }: { lines: QuickLine[]; onAdd: (l: QuickLine[]) => void; mealLabel: string }) {
+function QuickCard({
+  lines,
+  onAdd,
+  mealLabel,
+  future,
+  time,
+  timeField
+}: {
+  lines: QuickLine[];
+  onAdd: (l: QuickLine[]) => void;
+  mealLabel: string;
+  future: boolean;
+  time: string;
+  timeField: ReactNode;
+}) {
   const found = lines.filter((l) => l.item);
   const kcal = found.reduce((s, l) => s + scaleNutrients(l.item!.per100, l.grams).kcal, 0);
   return (
@@ -262,8 +304,11 @@ function QuickCard({ lines, onAdd, mealLabel }: { lines: QuickLine[]; onAdd: (l:
           )
         )}
       </ul>
+      {timeField}
       <button className="btn btn-primary btn-block" onClick={() => onAdd(found)} disabled={!found.length}>
-        {found.length === 1 ? mealLabel : `${found.length} Sachen`} hinzufügen, {fmtInt(kcal)} kcal
+        {future
+          ? `Für ${time} Uhr vormerken, ${fmtInt(kcal)} kcal`
+          : `${found.length === 1 ? mealLabel : `${found.length} Sachen`} hinzufügen, ${fmtInt(kcal)} kcal`}
       </button>
     </div>
   );
