@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { calcGoals, completeGoals } from '../lib/calc';
+import { NATURAL_SUGAR } from '../lib/basics';
+import { calcGoals, completeGoals, nutrientGoals, roundTo } from '../lib/calc';
 import { nowTime, todayKey, uid } from '../lib/date';
 import { DEFAULT_NUTRIENTS } from '../lib/nutrients';
 import type {
@@ -227,7 +228,7 @@ export const useStore = create<DataState & Actions>()(
     {
       name: 'challenge-app-v1',
       storage: createJSONStorage(() => localStorage),
-      version: 3,
+      version: 4,
       migrate: (persisted, version) => {
         let s = upgrade(persisted as DataState);
         // Version 2: Ziele für Ballaststoffe, Zucker, gesättigte Fette und Salz.
@@ -238,6 +239,18 @@ export const useStore = create<DataState & Actions>()(
           const settings = s.settings ?? initial.settings;
           const list = settings.nutrients ?? DEFAULT_NUTRIENTS;
           s = { ...s, settings: { ...settings, nutrients: list.includes('potassium') ? list : [...list, 'potassium'] } };
+        }
+        // Version 4: Zucker zählt nur noch freien Zucker (WHO, höchstens 50 g). Ein selbst gesetztes
+        // Ziel bleibt, das alte automatische (EU-Referenz für Gesamtzucker) wird ersetzt.
+        if (version < 4) {
+          const g = s.goals;
+          if (s.autoGoals || g.sugar === roundTo((90 * g.kcal) / 2000, 5)) s = { ...s, goals: { ...g, sugar: nutrientGoals(g.kcal).sugar } };
+          const natural = (id?: string) => !!id && id.startsWith('basic-') && NATURAL_SUGAR.has(id.slice(6));
+          s = {
+            ...s,
+            library: s.library.map((l) => (natural(l.id) ? { ...l, naturalSugar: true } : l)),
+            foods: s.foods.map((f) => (natural(f.itemId) ? { ...f, naturalSugar: true } : f))
+          };
         }
         return s;
       },

@@ -1936,3 +1936,55 @@
 .steps-result strong {
   color: var(--ink);
 }
+
+/* Ideen für heute */
+.section-sub {
+  margin: -4px 0 12px;
+}
+
+.idea {
+  display: grid;
+  gap: 6px;
+}
+
+.idea-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.idea-meal {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.idea-name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.idea-items {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.idea-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.idea-actions .btn-glass {
+  gap: 6px;
+}
+
+.idea-actions .btn {
+  padding: 0 13px;
+}

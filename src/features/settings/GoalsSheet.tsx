@@ -102,6 +102,12 @@ export function GoalsSheet() {
             ))}
           </div>
         )}
+        {tracked.includes('sugar') && (
+          <p className="hint-text">
+            Zucker zählt wie bei der WHO nur freien Zucker: zugesetzten Zucker, Saft und Honig. Der aus Obst, Gemüse und Milch zählt nicht. Empfohlen
+            sind höchstens 50 g am Tag, ideal unter 25 g.
+          </p>
+        )}
 
         <Field label="Wasser pro Tag">
           <NumberInput value={water} onChange={setWater} unit="Liter" decimal />

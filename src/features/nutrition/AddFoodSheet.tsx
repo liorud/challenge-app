@@ -89,6 +89,7 @@ export function AddFoodSheet({ date, meal: initialMeal }: { date: DayKey; meal: 
         itemId: saved.id,
         pieces: l.pieces,
         planned: future || undefined,
+        naturalSugar: l.item!.naturalSugar || undefined,
         ...scaleNutrients(l.item!.per100, l.grams)
       });
     }

@@ -4,7 +4,7 @@ import type { FoodItem, FoodUnit, Nutrients } from './types';
 // Nährwertdaten: Open Food Facts (offene Datenbank, ODbL). Es wird nur der Barcode
 // bzw. der Suchbegriff übertragen.
 const FIELDS =
-  'code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,image_front_small_url';
+  'code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,image_front_small_url,categories_tags';
 
 type OffNutriments = Record<string, number | string | undefined>;
 
@@ -21,6 +21,22 @@ interface OffProduct {
   product_quantity?: number | string;
   product_quantity_unit?: string;
   image_front_small_url?: string;
+  categories_tags?: string[];
+}
+
+// Freier Zucker: Ganzes Obst, Gemüse und Milchprodukte ohne Zusatz haben nur eigenen Zucker.
+// Gesüßtes, Säfte und alles mit Geschmack zählen mit. Bei Milchprodukten zusätzlich höchstens
+// 6 g Zucker pro 100 g, mehr ist fast immer zugesetzt (Milch selbst hat etwa 4,8 g).
+const NATURAL_CAT = /^en:(fresh-fruits|fruits|dried-fruits|fresh-vegetables|vegetables|frozen-vegetables|canned-vegetables|legumes|nuts|eggs|cheeses|milks|yogurts|plain-yogurts|natural-yogurts|skyrs|quarks|fresh-cheeses|fermented-milk-products|dairies)$/;
+const DAIRY_CAT = /^en:(cheeses|milks|yogurts|plain-yogurts|natural-yogurts|skyrs|quarks|fresh-cheeses|fermented-milk-products|dairies)$/;
+const FREE_CAT = /(juice|nectar|smoothie|soda|syrup|jam|compote|dessert|sweet|flavou?red|chocolate|candies|confectioner|biscuit|cake|cereal|fruit-yogurt|fruit-skyr|ice-cream|sugar|drink|sauce|spread)/;
+
+function naturalSugar(tags: string[] | undefined, sugarPer100: number | undefined) {
+  if (!tags?.length) return false;
+  if (!tags.some((t) => NATURAL_CAT.test(t))) return false;
+  if (tags.some((t) => FREE_CAT.test(t.replace('unsweetened', '')))) return false;
+  if (tags.some((t) => DAIRY_CAT.test(t)) && (sugarPer100 ?? 0) > 6) return false;
+  return true;
 }
 
 const num = (v: unknown) => {
@@ -86,6 +102,7 @@ function toItem(p: OffProduct): FoodItem | null {
     servingG,
     portions: piece ? [piece] : undefined,
     packageG: packageFrom(p.quantity, Number.isNaN(pkg) ? undefined : pkg),
+    naturalSugar: naturalSugar(p.categories_tags, per100.sugar) || undefined,
     unit: unitOf(p),
     source: 'off',
     uses: 0,

@@ -107,6 +107,7 @@ export function ProductSheet({
       scanned: entry?.scanned ?? scanned,
       pieces: counting ? { n: count!, label: piece!.label } : undefined,
       planned: future || undefined,
+      naturalSugar: item.naturalSugar || undefined,
       ...t
     };
     if (entry) updateFood(entry.id, data);
@@ -289,6 +290,9 @@ export function ProductSheet({
           </table>
           {item.source === 'off' && <p className="source-note">Daten von Open Food Facts. Prüf sie im Zweifel mit der Packung.</p>}
           {item.source === 'basic' && <p className="source-note">Durchschnittswerte. Je nach Rezept und Größe weicht es etwas ab.</p>}
+          {item.naturalSugar && !!p.sugar && (
+            <p className="source-note">Der Zucker hier steckt von Natur aus drin und zählt nicht zu deinem Zuckerlimit.</p>
+          )}
         </div>
 
         {entry && (

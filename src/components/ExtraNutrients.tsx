@@ -1,6 +1,6 @@
 import { EXTRA, extraText } from '../lib/nutrients';
 import type { ExtraNutrient, FoodEntry, Goals } from '../lib/types';
-import type { Totals } from '../lib/stats';
+import { isPending, type Totals } from '../lib/stats';
 
 const fmt = (v: number, decimals: number) =>
   v.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: decimals });
@@ -28,6 +28,11 @@ export function ExtraNutrients({
   const missing = foods?.length
     ? list.map((n) => ({ n, count: foods.filter((f) => f[n] === undefined).length })).filter((m) => m.count > 0)
     : [];
+  // Zucker aus Obst, Gemüse und Milch zählt nicht mit, das soll man sehen
+  const naturalSugar =
+    variant === 'rows' && list.includes('sugar') && foods
+      ? foods.filter((f) => f.naturalSugar && !isPending(f)).reduce((s, f) => s + (f.sugar ?? 0), 0)
+      : 0;
   return (
     <>
     <div className={variant === 'compact' ? 'extra-compact' : 'macro-rows extra-rows'}>
@@ -70,6 +75,11 @@ export function ExtraNutrients({
         );
       })}
     </div>
+    {naturalSugar >= 1 && (
+      <p className="hint-text extra-missing">
+        Dazu {fmt(naturalSugar, 0)} g Zucker aus Obst, Gemüse und Milch. Der zählt nicht mit, nur zugesetzter Zucker, Saft und Honig.
+      </p>
+    )}
     {missing.length > 0 && (
       <p className="hint-text extra-missing">
         Ohne Angabe: {missing.map((m) => `${EXTRA[m.n].label} bei ${m.count} von ${foods!.length} ${foods!.length === 1 ? 'Eintrag' : 'Einträgen'}`).join(', ')}.

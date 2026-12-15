@@ -93,6 +93,8 @@ export interface FoodItem {
   packageG?: number;
   /** Zuletzt in Gramm statt in Stück eingetragen */
   inGrams?: boolean;
+  /** Zucker steckt von Natur aus drin (Obst, Gemüse, Milch ohne Zusatz) und zählt nicht als freier Zucker */
+  naturalSugar?: boolean;
   /** off: Open Food Facts, basic: eingebaute Grundnahrungsmittel, custom: selbst angelegt */
   source: 'off' | 'custom' | 'basic';
   uses: number;
@@ -118,6 +120,8 @@ export interface FoodEntry {
   pieces?: { n: number; label: string };
   /** Vorgemerkt: zählt erst ab der Uhrzeit, danach fragt die App, ob du es gegessen hast */
   planned?: boolean;
+  /** Zucker von Natur aus (Obst, Gemüse, Milch): zählt nicht zum Zuckerlimit */
+  naturalSugar?: boolean;
   kcal: number;
   protein: number;
   carbs: number;

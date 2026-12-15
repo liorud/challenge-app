@@ -52,6 +52,8 @@ export const formatLong = (k: DayKey) => longFmt.format(dateFromKey(k));
 export const formatShort = (k: DayKey) => shortFmt.format(dateFromKey(k)).replace(/\.,/, ',');
 export const formatDayMonth = (k: DayKey) => dayMonthFmt.format(dateFromKey(k));
 export const weekdayShort = (k: DayKey) => wdFmt.format(dateFromKey(k)).replace('.', '');
+const wdLongFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'long' });
+export const weekdayLong = (k: DayKey) => wdLongFmt.format(dateFromKey(k));
 export const formatMonth = (k: DayKey) => monthFmt.format(dateFromKey(k));
 
 export const relativeDay = (k: DayKey) => {

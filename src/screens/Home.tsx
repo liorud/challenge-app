@@ -9,6 +9,7 @@ import { BurnCard } from '../features/home/BurnCard';
 import { DayTimeline } from '../features/home/DayTimeline';
 import { ForYou } from '../features/home/ForYou';
 import { GoalCard } from '../features/home/GoalCard';
+import { MealIdeas } from '../features/home/MealIdeas';
 import { PlannedCard } from '../features/home/PlannedCard';
 import { glassSize, trackedNutrients } from '../lib/nutrients';
 import { addDays, daysBetween, formatLong, greeting, nowTime, todayKey, weekdayShort } from '../lib/date';
@@ -135,6 +136,8 @@ export function Home() {
       <PlannedCard />
 
       <ForYou today={today} meal={meal} />
+
+      <MealIdeas />
 
       {/* Tagesverlauf */}
       <section className="section">

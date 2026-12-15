@@ -24,7 +24,8 @@ const addTo = (t: Totals, f: FoodEntry) => {
   t.carbs += f.carbs;
   t.fat += f.fat;
   t.fiber += f.fiber ?? 0;
-  t.sugar += f.sugar ?? 0;
+  // Zucker aus Obst, Gemüse und Milch zählt nicht als freier Zucker
+  t.sugar += f.naturalSugar ? 0 : (f.sugar ?? 0);
   t.satFat += f.satFat ?? 0;
   t.salt += f.salt ?? 0;
   t.potassium += f.potassium ?? 0;

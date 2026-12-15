@@ -81,7 +81,7 @@ export const bmiLabel = (v: number) => {
   return 'Adipositas';
 };
 
-const roundTo = (n: number, step: number) => Math.round(n / step) * step;
+export const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 
 /** Defizit beim Straffen: 15 % unter dem Verbrauch, höchstens 450 kcal */
 const recompDeficit = (base: number) => Math.min(base * 0.15, 450);
@@ -102,11 +102,12 @@ export const enduranceFocus = (p: Pick<Profile, 'favorites'>) =>
   Boolean(p.favorites?.length && !p.favorites.includes('strength'));
 
 /** Ballaststoffe mindestens 30 g (DGE), bei mehr Kalorien 14 g je 1.000 kcal.
-    Zucker, gesättigte Fette und Salz höchstens nach den EU-Referenzmengen (90 g, 20 g, 6 g bei 2.000 kcal).
+    Freier Zucker nach der WHO: unter 10 % der Kalorien und höchstens 50 g, ideal unter 25 g.
+    Gesättigte Fette und Salz höchstens nach den EU-Referenzmengen (20 g, 6 g bei 2.000 kcal).
     Kalium mindestens 4.000 mg (DGE-Schätzwert für Erwachsene). */
 export const nutrientGoals = (kcal: number) => ({
   fiber: Math.round(Math.max(30, (kcal / 1000) * 14)),
-  sugar: roundTo((90 * kcal) / 2000, 5),
+  sugar: roundTo(Math.min(50, (kcal * 0.1) / 4), 5),
   satFat: Math.round((20 * kcal) / 2000),
   salt: 6,
   potassium: 4000

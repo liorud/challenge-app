@@ -202,11 +202,27 @@ const toItem = (b: Basic): FoodItem => {
     servingG: b.portions[0].g,
     portions: b.portions,
     unit: b.unit ?? 'g',
+    naturalSugar: NATURAL_SUGAR.has(b.id) || undefined,
     source: 'basic',
     uses: 0,
     lastUsed: ''
   };
 };
+
+/**
+ * Zucker, der von Natur aus drinsteckt: ganzes Obst (auch getrocknet), Gemüse, Hülsenfrüchte,
+ * Milch und Milchprodukte ohne Zusatz. Er zählt wie bei der WHO nicht als freier Zucker.
+ * Saft, Honig, Haferdrink und alles Gesüßte zählen dagegen mit.
+ */
+export const NATURAL_SUGAR = new Set([
+  'milch15', 'milch35', 'sojadrink', 'joghurt35', 'joghurt15', 'griechjoghurt', 'skyr', 'magerquark', 'huettenkaese',
+  'gouda', 'emmentaler', 'mozzarella', 'feta', 'frischkaese', 'parmesan', 'cappuccino', 'latte',
+  'apfel', 'banane', 'orange', 'mandarine', 'birne', 'kiwi', 'erdbeeren', 'heidelbeeren', 'weintrauben', 'mango', 'ananas',
+  'wassermelone', 'avocado', 'datteln', 'rosinen',
+  'tomate', 'gurke', 'paprika', 'karotte', 'brokkoli', 'spinat', 'salat', 'zucchini', 'champignons', 'zwiebel', 'mais', 'erbsen',
+  'kartoffeln', 'suesskartoffel', 'linsen', 'kichererbsen', 'kidneybohnen',
+  'mandeln', 'walnuesse', 'erdnuesse', 'cashews', 'haferflocken'
+]);
 
 export const BASIC_ITEMS: FoodItem[] = BASICS.map(toItem);
 

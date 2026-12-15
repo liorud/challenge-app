@@ -156,13 +156,14 @@ export function buildTips(s: DataState, today: DayKey, meal: MealType): Tip[] {
   // 5. Zucker über der Grenze: größten Posten nennen
   const tracked = trackedNutrients(s.settings);
   if (tracked.includes('sugar') && totals.sugar > s.goals.sugar) {
-    const top = [...todays].sort((a, b) => (b.sugar ?? 0) - (a.sugar ?? 0))[0];
+    const free = (f: (typeof todays)[number]) => (f.naturalSugar ? 0 : (f.sugar ?? 0));
+    const top = [...todays].sort((a, b) => free(b) - free(a))[0];
     tips.push({
       id: 'sugar',
       icon: 'flash',
       color: 'var(--sugar)',
       title: `${fmtInt(totals.sugar)} g Zucker, ${fmtInt(totals.sugar - s.goals.sugar)} g über deiner Grenze`,
-      body: top?.sugar ? `Am meisten kam von ${top.name} (${fmtInt(top.sugar)} g).` : `Deine Grenze liegt bei ${fmtInt(s.goals.sugar)} g.`
+      body: top && free(top) ? `Am meisten kam von ${top.name} (${fmtInt(free(top))} g).` : `Deine Grenze liegt bei ${fmtInt(s.goals.sugar)} g.`
     });
   }
 
