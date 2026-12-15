@@ -1,9 +1,11 @@
-import { ChevronRight, Download, Info, Upload } from 'lucide-react';
+import { ChevronRight, Download, Info, Upload, X } from 'lucide-react';
 import { Icon } from '../components/Icon';
 import { useRef, useState } from 'react';
 import { Segmented, Toggle } from '../components/Form';
 import { ACTIVITY, baseTdee, bmr, bmrFormula, DIET, EXPERIENCE, GOAL, toggleIn } from '../lib/calc';
 import { EXTRA, EXTRA_ORDER, extraText, glassSize, trackedNutrients } from '../lib/nutrients';
+import { CONVO_KEY, idbDel } from '../lib/coach/db';
+import { useCoachKey } from '../lib/coach/key';
 import { todayKey } from '../lib/date';
 import { fmt1, fmtInt } from '../lib/format';
 import { useSystemReducedMotion } from '../lib/motionPref';
@@ -16,6 +18,8 @@ export function SettingsScreen() {
   const { open, toast } = useUI();
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmKey, setConfirmKey] = useState(false);
+  const { key: coachKey, setKey: setCoachKey } = useCoachKey();
   const systemReduced = useSystemReducedMotion();
   const tracked = trackedNutrients(s.settings);
   const p = s.profile!;
@@ -179,6 +183,68 @@ export function SettingsScreen() {
 
       <section className="section">
         <div className="section-head">
+          <h2 className="section-title">KI-Coach</h2>
+        </div>
+        <div className="list glass">
+          <button className="row" onClick={() => open({ kind: 'coach' })}>
+            <span className="row-icon">
+              <Icon name="ai" size={18} />
+            </span>
+            <span className="row-main">
+              <span className="row-title">Coach öffnen</span>
+              <span className="row-sub">{coachKey ? `API-Schlüssel gespeichert (…${coachKey.slice(-4)})` : 'Noch nicht eingerichtet'}</span>
+            </span>
+            <ChevronRight size={18} className="faint" />
+          </button>
+          {coachKey && (
+            <button
+              className="row danger-row"
+              onClick={() => {
+                if (!confirmKey) {
+                  setConfirmKey(true);
+                  setTimeout(() => setConfirmKey(false), 4000);
+                  return;
+                }
+                setCoachKey(null);
+                setConfirmKey(false);
+                toast({ title: 'Schlüssel entfernt' });
+              }}
+            >
+              <span className="row-icon">
+                <Icon name="trash-bin" size={18} />
+              </span>
+              <span className="row-main">
+                <span className="row-title">{confirmKey ? 'Nochmal tippen zum Entfernen' : 'Schlüssel entfernen'}</span>
+                <span className="row-sub">Schaltet den Coach aus</span>
+              </span>
+            </button>
+          )}
+        </div>
+        {s.coachNotes.length > 0 ? (
+          <>
+            <p className="hint-text section-note">Das hat sich der Coach über dich gemerkt. Tipp aufs Kreuz, um etwas zu löschen.</p>
+            <div className="list glass coach-notes">
+              {s.coachNotes.map((note, i) => (
+                <div key={note} className="row">
+                  <span className="row-main">
+                    <span className="row-sub wrap">{note}</span>
+                  </span>
+                  <button className="icon-btn plain small" aria-label={`Notiz löschen: ${note}`} onClick={() => s.removeCoachNote(i)}>
+                    <X size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="hint-text section-note">
+            Erzählst du dem Coach von Vorlieben, Unverträglichkeiten oder deinem Tagesablauf, merkt er sich das. Die Notizen stehen dann hier.
+          </p>
+        )}
+      </section>
+
+      <section className="section">
+        <div className="section-head">
           <h2 className="section-title">Daten</h2>
         </div>
         <div className="list glass">
@@ -209,6 +275,7 @@ export function SettingsScreen() {
                 return;
               }
               s.resetAll();
+              idbDel(CONVO_KEY).catch(() => {});
               useUI.getState().setTab('home');
             }}
           >
@@ -238,7 +305,7 @@ export function SettingsScreen() {
         <Info size={16} />
         <p>
           Alle Daten bleiben auf diesem Gerät. Nur Barcodes und Suchbegriffe gehen an Open Food Facts, die offene Datenbank für
-          Nährwerte. Kalorien- und Bedarfswerte sind Schätzungen und ersetzen keine ärztliche Beratung.
+          Nährwerte. Wenn du den Coach nutzt, gehen deine Einträge, seine Notizen und deine Fotos an Anthropic. Kalorien- und Bedarfswerte sind Schätzungen und ersetzen keine ärztliche Beratung.
         </p>
       </section>
     </div>

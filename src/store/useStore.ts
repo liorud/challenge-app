@@ -32,6 +32,8 @@ export interface DataState {
   sleep: SleepEntry[];
   water: Record<DayKey, number>;
   steps: Record<DayKey, StepsEntry>;
+  /** Was sich der KI-Coach über dich gemerkt hat (Vorlieben, Tagesablauf …) */
+  coachNotes: string[];
   weights: WeightEntry[];
   unlocked: Record<string, string>;
   settings: Settings;
@@ -62,6 +64,8 @@ interface Actions {
   addWater: (date: DayKey, ml: number) => void;
   /** null löscht den Eintrag */
   setSteps: (date: DayKey, n: number | null) => void;
+  addCoachNote: (text: string) => void;
+  removeCoachNote: (index: number) => void;
   logWeight: (date: DayKey, kg: number) => void;
   removeWeight: (date: DayKey) => void;
 
@@ -83,13 +87,14 @@ const initial: DataState = {
   sleep: [],
   water: {},
   steps: {},
+  coachNotes: [],
   weights: [],
   unlocked: {},
   settings: { theme: 'system', addExerciseKcal: false, forceMotion: true }
 };
 
 /** Ergänzt Felder, die ältere Daten oder Backups noch nicht haben */
-const upgrade = (s: DataState): DataState => ({ ...s, steps: s.steps ?? {}, goals: completeGoals(s.goals ?? initial.goals) });
+const upgrade = (s: DataState): DataState => ({ ...s, steps: s.steps ?? {}, coachNotes: s.coachNotes ?? [], goals: completeGoals(s.goals ?? initial.goals) });
 
 const sortByDate = <T extends { date: string; time?: string }>(arr: T[]) =>
   [...arr].sort((a, b) => (b.date + (b.time ?? '')).localeCompare(a.date + (a.time ?? '')));
@@ -195,6 +200,10 @@ export const useStore = create<DataState & Actions>()(
           return { steps };
         }),
 
+      addCoachNote: (text) =>
+        set((s) => (s.coachNotes.includes(text) ? {} : { coachNotes: [...s.coachNotes, text].slice(-40) })),
+      removeCoachNote: (index) => set((s) => ({ coachNotes: s.coachNotes.filter((_, i) => i !== index) })),
+
       logWeight: (date, kg) =>
         set((s) => {
           const weights = sortByDate([...s.weights.filter((w) => w.date !== date), { date, kg }]);
@@ -255,8 +264,8 @@ export const useStore = create<DataState & Actions>()(
         return s;
       },
       partialize: (s) => {
-        const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, weights, unlocked, settings } = s;
-        return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, weights, unlocked, settings };
+        const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, coachNotes, weights, unlocked, settings } = s;
+        return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, coachNotes, weights, unlocked, settings };
       }
     }
   )
@@ -264,6 +273,6 @@ export const useStore = create<DataState & Actions>()(
 
 export const exportableState = (): DataState => {
   const s = useStore.getState();
-  const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, weights, unlocked, settings } = s;
-  return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, weights, unlocked, settings };
+  const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, coachNotes, weights, unlocked, settings } = s;
+  return { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, steps, coachNotes, weights, unlocked, settings };
 };

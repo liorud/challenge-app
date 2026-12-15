@@ -9,6 +9,7 @@ const URLS: Record<string, string> = Object.fromEntries(
 );
 
 export type IconName =
+  | 'ai'
   | 'balance'
   | 'bed'
   | 'box'

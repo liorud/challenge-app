@@ -24,7 +24,8 @@ export type SheetSpec =
   | { kind: 'weight' }
   | { kind: 'steps' }
   | { kind: 'profile' }
-  | { kind: 'goals' };
+  | { kind: 'goals' }
+  | { kind: 'coach' };
 
 export type OpenSheet = SheetSpec & { key: string };
 

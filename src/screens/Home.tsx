@@ -133,6 +133,17 @@ export function Home() {
         </button>
       </div>
 
+      <button className="coach-entry glass" onClick={() => open({ kind: 'coach' })}>
+        <span className="coach-avatar">
+          <Icon name="ai" size={20} />
+        </span>
+        <span className="coach-entry-main">
+          <span className="coach-entry-title">Dein Coach</span>
+          <span className="coach-entry-sub">Frag etwas oder schick ein Foto vom Essen</span>
+        </span>
+        <ChevronRight size={18} className="coach-entry-chev" />
+      </button>
+
       <PlannedCard />
 
       <ForYou today={today} meal={meal} />

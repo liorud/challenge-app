@@ -15,6 +15,8 @@ import { ProfileSheet } from './settings/ProfileSheet';
 
 // Der Scanner (ZXing) ist groß und wird erst beim ersten Öffnen geladen
 const ScannerSheet = lazy(() => import('./nutrition/ScannerSheet').then((m) => ({ default: m.ScannerSheet })));
+// Der Coach bringt das Anthropic-SDK mit und wird ebenfalls erst bei Bedarf geladen
+const CoachSheet = lazy(() => import('./coach/CoachSheet').then((m) => ({ default: m.CoachSheet })));
 
 function render(s: OpenSheet) {
   switch (s.kind) {
@@ -46,6 +48,12 @@ function render(s: OpenSheet) {
       return <ProfileSheet />;
     case 'goals':
       return <GoalsSheet />;
+    case 'coach':
+      return (
+        <Suspense fallback={null}>
+          <CoachSheet />
+        </Suspense>
+      );
   }
 }
 

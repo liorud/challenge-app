@@ -14,6 +14,7 @@
     "icons:splash": "node scripts/build-splash.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@capacitor/core": "^9.2.0",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
