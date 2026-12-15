@@ -2296,6 +2296,21 @@
   gap: 6px;
 }
 
+.coach-error-detail {
+  font-size: 12px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.coach-offline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
 .coach-sheet .sheet-footer {
   padding-top: 8px;
 }

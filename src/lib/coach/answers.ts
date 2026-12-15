@@ -113,7 +113,9 @@ function ideas(text: string, s: DataState) {
 
 // --- Wie lief meine Woche? ---
 
-const WEEK = /woche|letzten? (\d+ |sieben )?tage|bisher geschafft|fortschritt|wie (lief|läuft|war)|bilanz|zusammenfassung/;
+/** Fragen nach der eigenen Woche, nicht „wie oft pro Woche“ */
+const WEEK =
+  /(meine|diese|die|der|letzte|vergangene) woche|wochenbilanz|letzten? (\d+ |sieben )?tage|bisher geschafft|fortschritt|wie (lief|läuft|war|ist) es|bilanz|zusammenfassung/;
 
 function week(s: DataState) {
   const today = keyFromDate(new Date());
@@ -178,7 +180,8 @@ function protein(s: DataState) {
 
 // --- Wasser ---
 
-const WATER = /wasser|trinken|getrunken|trinke ich|flüssigkeit/;
+/** Wie viel Wasser, nicht „darf ich Cola trinken“ */
+const WATER = /wasser|flüssigkeit|getrunken|wie ?viel .*trinken|genug (ge)?trunken|genug trinke/;
 
 function water(s: DataState) {
   const ml = s.water[keyFromDate(new Date())] ?? 0;

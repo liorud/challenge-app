@@ -19,6 +19,8 @@ export interface QuickLine {
   explicit: boolean;
   /** In Stück gezählt, z. B. 3 Waffeln */
   pieces?: { n: number; label: string };
+  /** Wie sicher der Treffer ist: 100 = genau, 60 = nur der Wortanfang */
+  score?: number;
 }
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -172,8 +174,6 @@ function parsePart(raw: string, cands: Candidate[], side = false): (QuickLine & 
   return { food, item, grams: Math.round(grams * 10) / 10, amount, explicit, pieces, score: match.score };
 }
 
-const strip = ({ score: _score, ...line }: QuickLine & { score: number }): QuickLine => line;
-
 /** Ganzer Text. Gibt nur etwas zurück, wenn mindestens ein Lebensmittel erkannt wurde. */
 export function parseQuick(text: string, library: FoodItem[]): QuickLine[] {
   const cands = candidates(library);
@@ -185,10 +185,10 @@ export function parseQuick(text: string, library: FoodItem[]): QuickLine[] {
     if (parts.length > 1 && !(whole && whole.score >= 95)) {
       for (const [i, part] of parts.entries()) {
         const line = parsePart(part, cands, i > 0);
-        if (line) lines.push(strip(line));
+        if (line) lines.push(line);
       }
     } else if (whole) {
-      lines.push(strip(whole));
+      lines.push(whole);
     }
   }
   return lines.some((l) => l.item) ? lines : [];

@@ -1,65 +1,57 @@
 import type { ChatCompletionMessageParam, WebWorkerMLCEngine } from '@mlc-ai/web-llm';
 import { create } from 'zustand';
-import { fmt1 } from '../format';
 
 /*
- * Die KI des Coachs läuft komplett auf dem Gerät: ein kleines Sprachmodell (Qwen3.5 mit
- * 2 Milliarden Parametern, notfalls die Variante mit 0,8) rechnet über WebGPU in einem
- * eigenen Worker. Es wird einmal geladen und bleibt im Speicher des Browsers. Kostet nichts,
- * braucht kein Konto, und nichts von dem, was du schreibst, verlässt das Gerät.
+ * Die KI des Coachs läuft komplett auf dem Gerät: ein kleines Sprachmodell (LFM2.5 mit
+ * 1,2 Milliarden Parametern) rechnet über WebGPU in einem eigenen Worker. Es wird einmal
+ * geladen und bleibt im Speicher des Browsers. Kostet nichts, braucht kein Konto, und nichts
+ * von dem, was du schreibst, verlässt das Gerät.
+ *
+ * Gewählt, weil es gut Deutsch kann und trotzdem mit wenig Grafikspeicher auskommt: Safari gibt
+ * einer Webseite auf dem iPhone nur etwa 1,5 GB und beendet sie sonst.
  *
  * Die Bibliothek wird erst geladen, wenn sie gebraucht wird, damit die App schnell startet.
  */
 
 export type Msg = ChatCompletionMessageParam;
 
-/** Kurzes Gedächtnis reicht: Stand der App, die letzten Nachrichten und die Antwort */
-const CONTEXT = 3072;
+/** Kurzes Gedächtnis reicht: Stand der App, die Frage und die Antwort. Spart Grafikspeicher. */
+const CONTEXT = 2048;
 
-export type ModelSize = 'large' | 'small';
+/** Mit 16-Bit-Rechnung, wenn die Grafik das kann, sonst die Variante mit 32 Bit */
+const MODEL = { f16: 'LFM2.5-1.2B-Instruct-q4f16_1-MLC', f32: 'LFM2.5-1.2B-Instruct-q4f32_1-MLC' };
+/** Ungefähre Downloadgröße in MB, für den Hinweis vor dem Laden */
+const MODEL_MB = 660;
 
-/** mb: ungefähre Downloadgröße, für den Hinweis vor dem Laden */
-const MODELS: Record<ModelSize, { f16: string; f32: string; mb: number }> = {
-  large: { f16: 'Qwen3.5-2B-q4f16_1-MLC', f32: 'Qwen3.5-2B-q4f32_1-MLC', mb: 1060 },
-  small: { f16: 'Qwen3.5-0.8B-q4f16_1-MLC', f32: 'Qwen3.5-0.8B-q4f32_1-MLC', mb: 430 }
-};
-const ALL_MODELS = Object.values(MODELS).flatMap((m) => [m.f16, m.f32]);
+/** Frühere KIs des Coachs. Liegen sie noch im Speicher, werden sie gelöscht. */
+const OLD_MODELS = ['Qwen3.5-2B-q4f16_1-MLC', 'Qwen3.5-2B-q4f32_1-MLC', 'Qwen3.5-0.8B-q4f16_1-MLC', 'Qwen3.5-0.8B-q4f32_1-MLC'];
+const ALL_MODELS = [MODEL.f16, MODEL.f32, ...OLD_MODELS];
 
-const SIZE_KEY = 'challenge-coach-size';
-const GUARD_KEY = 'challenge-coach-loading';
+export const modelMb = () => MODEL_MB;
+/** Downloadgröße zum Lesen */
+export const modelSizeText = () => `${MODEL_MB} MB`;
 
-export const modelSize = (): ModelSize => (localStorage.getItem(SIZE_KEY) === 'small' ? 'small' : 'large');
-export const modelMb = () => MODELS[modelSize()].mb;
-/** Downloadgröße zum Lesen, z. B. „1,1 GB“ oder „430 MB“ */
-export const modelSizeText = () => {
-  const mb = modelMb();
-  return mb >= 1000 ? `${fmt1(mb / 1000)} GB` : `${mb} MB`;
-};
-
-/** Stattdessen die kleinere KI verwenden, z. B. wenn die größere nicht in den Speicher passt */
-export function switchToSmallModel() {
-  localStorage.setItem(SIZE_KEY, 'small');
-  chosen = undefined;
+/** Löscht heruntergeladene KIs, die gerade nicht verwendet werden, damit sie keinen Platz belegen */
+async function dropOthers(keep: string) {
+  const webllm = await import('@mlc-ai/web-llm');
+  for (const m of ALL_MODELS) {
+    if (m !== keep && (await webllm.hasModelInCache(m).catch(() => false))) await webllm.deleteModelAllInfoInCache(m).catch(() => {});
+  }
 }
 
 /*
- * Passt das Modell nicht in den Arbeitsspeicher, beendet iOS die ganze App, ohne Fehlermeldung.
+ * Passt die KI nicht in den Arbeitsspeicher, beendet iOS die ganze Seite, ohne Fehlermeldung.
  * Darum merkt sich die App vor dem Laden den Versuch. Ist er zweimal nicht fertig geworden,
- * nimmt sie beim nächsten Mal die kleinere KI.
+ * startet die KI nicht mehr von selbst, sonst stürzt die App bei jedem Öffnen des Coachs ab.
  */
+const GUARD_KEY = 'challenge-coach-loading';
 function guardStart() {
   const tries = Number(localStorage.getItem(GUARD_KEY) ?? 0);
   localStorage.setItem(GUARD_KEY, String(tries + 1));
 }
 const guardEnd = () => localStorage.removeItem(GUARD_KEY);
-function guardCheck() {
-  if (modelSize() === 'large' && Number(localStorage.getItem(GUARD_KEY) ?? 0) >= 2) {
-    switchToSmallModel();
-    guardEnd();
-    return true;
-  }
-  return false;
-}
+/** Ist das Laden zuletzt zweimal abgestürzt? */
+export const loadCrashed = () => Number(localStorage.getItem(GUARD_KEY) ?? 0) >= 2;
 
 export type EngineStatus =
   /** Wird gerade geprüft */
@@ -82,8 +74,8 @@ interface EngineState {
   /** Bisher geladene MB beim ersten Download */
   mb: number;
   error?: string;
-  /** Die App ist auf die kleinere KI umgestiegen, weil die größere abgestürzt ist */
-  downsized?: boolean;
+  /** Der Coach läuft ohne KI: nur die Antworten der App und Essen aus der Lebensmittelliste */
+  withoutAi?: boolean;
 }
 
 export const useEngine = create<EngineState>(() => ({ status: 'checking', progress: 0, mb: 0 }));
@@ -97,13 +89,11 @@ let chosen: string | null | undefined;
 
 /** Welches Modell passt: mit 16-Bit-Rechnung, wenn die Grafik das kann, sonst die etwas größere Variante */
 async function pickModel() {
-  if (guardCheck()) set({ downsized: true });
   if (chosen !== undefined) return chosen;
   const gpu = (navigator as Navigator & { gpu?: GpuLike }).gpu;
   try {
     const adapter = gpu ? await gpu.requestAdapter() : null;
-    const m = MODELS[modelSize()];
-    chosen = adapter ? (adapter.features.has('shader-f16') ? m.f16 : m.f32) : null;
+    chosen = adapter ? (adapter.features.has('shader-f16') ? MODEL.f16 : MODEL.f32) : null;
   } catch {
     chosen = null;
   }
@@ -184,6 +174,7 @@ export function loadEngine(): Promise<WebWorkerMLCEngine> {
       );
       guardEnd();
       set({ status: 'ready', progress: 1 });
+      dropOthers(model).catch(() => {});
       return engine;
     } catch (err) {
       guardEnd();

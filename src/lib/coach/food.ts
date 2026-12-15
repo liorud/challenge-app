@@ -48,11 +48,14 @@ const QUESTION =
   /^(was|wie|wann|warum|wieso|weshalb|welche[rsnm]?|wo|wer|soll|sollte|kann|k[oö]nnte|darf|ist|sind|gib|zeig|sag|erkl[aä]r|hilf|mach|schlag|empfiehl|plan|bin|habe? ich|lohnt|meinst|findest|glaubst|reicht)\b/i;
 const EAT = /(^|[\s,])(hatte|gegessen|getrunken|esse|ess|aß|trinke|frühstücke|gefrühstückt|gab es|gab'?s|gesnackt|snacke|verdrückt|gönne|gönnte)(?=$|[\s,.!?])/i;
 const MEAL_WORDS = /\b(zum frühstück|zu mittag|mittags|zum mittagessen|zum abendessen|abends|als snack|zwischendurch)\b/i;
+/** „Ich esse oft Pizza, ist das schlimm?“ ist eine Frage, keine Meldung zum Eintragen */
+const VAGUE = /\b(viel|zu viel|so viel|zuviel|wenig|kaum|nichts|oft|immer|ständig|manchmal|jeden tag|täglich|meistens|häufig)\b/i;
 
 /** Nachrichten wie „hatte 2 Brötchen“, „mittags Döner“ oder „2 Reiswaffeln, 1 Apfel“ */
 export function looksLikeFood(text: string, library: FoodItem[]) {
   const t = text.trim();
   if (!t || QUESTION.test(t)) return false;
+  if (t.includes('?') && VAGUE.test(t)) return false;
   if (EAT.test(t) || MEAL_WORDS.test(t)) return true;
   if (t.includes('?')) return false;
   return t.split(/\s+/).length <= 10 && parseQuick(cleanText(t), library).some((l) => l.item);
@@ -155,13 +158,15 @@ const EXTRACT_PROMPT: Msg[] = [
   {
     role: 'system',
     content:
-      'Du bekommst eine Nachricht über Essen und Trinken. Liste jedes Lebensmittel und jedes Getränk einzeln auf, mit Menge und Einheit, so wie es in der Nachricht steht. ' +
+      'Du bekommst eine Nachricht über Essen und Trinken. Liste jedes Essen und jedes Getränk auf, mit Menge und Einheit, so wie es in der Nachricht steht. ' +
+      'Was mit „mit“ zusammengehört, bleibt ein Eintrag, zum Beispiel „Kaffee mit Milch“. ' +
       'Steht keine Menge da, nimm menge 1 und einheit portion. Erfinde nichts dazu. Antworte nur mit JSON im Format {"essen":[{"name":…,"menge":…,"einheit":…}]}.'
   },
-  { role: 'user', content: 'Zum Frühstück 2 Brötchen mit Butter und ein Glas Orangensaft' },
+  { role: 'user', content: 'Zum Frühstück 2 Brötchen mit Butter, einen Kaffee mit Milch und ein Glas Orangensaft' },
   {
     role: 'assistant',
-    content: '{"essen":[{"name":"Brötchen","menge":2,"einheit":"stueck"},{"name":"Butter","menge":1,"einheit":"portion"},{"name":"Orangensaft","menge":1,"einheit":"glas"}]}'
+    content:
+      '{"essen":[{"name":"Brötchen mit Butter","menge":2,"einheit":"stueck"},{"name":"Kaffee mit Milch","menge":1,"einheit":"tasse"},{"name":"Orangensaft","menge":1,"einheit":"glas"}]}'
   },
   { role: 'user', content: 'hatte mittags 300g spaghetti bolognese in der mensa' },
   { role: 'assistant', content: '{"essen":[{"name":"Spaghetti Bolognese","menge":300,"einheit":"g"}]}' }
@@ -222,6 +227,8 @@ async function estimate(name: string, menge: number, unit: Unit): Promise<Propos
   // Bei g und ml zählt die Menge aus der Nachricht, nicht die der KI
   const grams = MASS[unit] ? menge * MASS[unit]! : e.gramm;
   if (grams < 1 || grams > 2500) return null;
+  // Eine Portion, die sich die KI ausdenkt, wiegt kaum über 900 g
+  if (!MASS[unit] && (grams < 15 || grams > 900 * Math.max(1, menge))) return null;
   const f = MASS[unit] && e.gramm > 0 ? grams / e.gramm : 1;
   let kcal = e.kcal * f;
   const protein = e.protein * f;
@@ -230,8 +237,9 @@ async function estimate(name: string, menge: number, unit: Unit): Promise<Propos
   // Passen Kalorien und Nährstoffe nicht zusammen, gelten die Nährstoffe
   const fromMacros = protein * 4 + carbs * 4 + fat * 9;
   if (fromMacros > 0 && Math.abs(kcal - fromMacros) > Math.max(kcal, fromMacros) * 0.35) kcal = fromMacros;
+  // Unplausible Werte lieber gar nicht als falsch: Gerichte haben etwa 15 bis 600 kcal pro 100 g
   const per100 = (kcal / grams) * 100;
-  if (per100 > 900) return null;
+  if (per100 > 600 || (!LIQUID.has(unit) && per100 < 15)) return null;
   return {
     name: name.charAt(0).toUpperCase() + name.slice(1),
     grams: Math.round(grams),
@@ -244,40 +252,75 @@ async function estimate(name: string, menge: number, unit: Unit): Promise<Propos
   };
 }
 
+/** Ab hier gilt ein Treffer der Lebensmittelliste als sicher (100 = genau, 60 = nur der Wortanfang) */
+const SURE = 70;
+
 /**
- * Erkennt Essen in einer Nachricht. Mit KI versteht es auch ganze Sätze,
- * ohne KI nur Listen wie in der Schnelleingabe.
+ * Erkennt Essen in einer Nachricht. Zuerst die Lebensmittelliste der App wie in der Schnelleingabe:
+ * Die kennt sichere Werte und Mengen. Was sie nicht sicher kennt, sucht die KI im Satz und schätzt es.
+ * Ohne KI zählt nur, was die Liste findet.
  */
 export async function recognizeFood(text: string, library: FoodItem[], withAi: boolean): Promise<FoodProposal | null> {
   const base = { date: dateOf(text), meal: mealOf(text), time: timeOf(text) };
   const entries: ProposedFood[] = [];
   const unknown: string[] = [];
+  const add = (l: QuickLine) => {
+    const f = fromLine(l);
+    if (f) entries.push(f);
+  };
 
-  const extracted = withAi ? await jsonChat<Extracted>([...EXTRACT_PROMPT, { role: 'user', content: text }], EXTRACT_SCHEMA, 260) : null;
-  const items = (extracted?.essen ?? []).filter(
-    (x) => x && typeof x.name === 'string' && x.name.trim() && UNITS.includes(x.einheit) && x.menge > 0 && x.menge < 5000 && mentioned(x.name, text)
-  );
-
-  if (items.length) {
-    for (const x of items) {
-      const query = x.einheit === 'portion' && x.menge === 1 ? x.name : `${x.menge} ${UNIT_WORD[x.einheit]} ${x.name}`;
-      const line = parseQuick(query, library).find((l) => l.item);
-      const known = line && fromLine(line);
-      if (known) {
-        entries.push(known);
-        continue;
-      }
-      const guess = await estimate(x.name.trim(), x.menge, x.einheit);
-      if (guess) entries.push(guess);
-      else unknown.push(x.name.trim());
-    }
-  } else {
-    // Ohne KI oder wenn sie nichts fand: wie die Schnelleingabe
-    for (const l of parseQuick(cleanText(text), library)) {
-      const known = fromLine(l);
-      if (known) entries.push(known);
+  const rules = parseQuick(cleanText(text), library);
+  if (!withAi) {
+    for (const l of rules) {
+      if (l.item) add(l);
       else if (l.food) unknown.push(l.food);
     }
+    return entries.length ? { ...base, entries, unknown } : null;
+  }
+
+  const sure = rules.filter((l) => l.item && (l.score ?? 0) >= SURE);
+  sure.forEach(add);
+  if (sure.length === rules.length && sure.length) return { ...base, entries, unknown };
+
+  // Den Rest findet die KI. Was die Liste schon sicher erkannt hat, zählt nicht doppelt.
+  const extracted = await jsonChat<Extracted>([...EXTRACT_PROMPT, { role: 'user', content: text }], EXTRACT_SCHEMA, 260);
+  const covered = (name: string) => sure.some((l) => mentioned(l.food, name) || mentioned(name, l.food));
+  const items = (extracted?.essen ?? [])
+    .filter(
+      (x) => x && typeof x.name === 'string' && x.name.trim() && UNITS.includes(x.einheit) && x.menge > 0 && x.menge < 5000 && mentioned(x.name, text)
+    )
+    .filter((x) => !covered(x.name))
+    // „1 g Apfel“ meint die kleine KI als einen Apfel: Unter 10 g oder ml ist eine Portion gemeint
+    .map((x) => ((x.einheit === 'g' || x.einheit === 'ml') && x.menge < 10 ? { ...x, menge: 1, einheit: 'portion' as const } : x));
+
+  for (const x of items) {
+    const query = x.einheit === 'portion' && x.menge === 1 ? x.name : `${x.menge} ${UNIT_WORD[x.einheit]} ${x.name}`;
+    // „Kaffee mit Milch“ sind zwei Einträge: Kaffee und ein Schuss Milch
+    const lines = parseQuick(query, library);
+    const known = lines.filter((l) => l.item && (l.score ?? 0) >= SURE);
+    if (known.length) {
+      known.forEach(add);
+      // Was davon die Liste nicht kennt, etwa das Shakshuka in „Shakshuka mit Brot“, schätzt die KI
+      for (const l of lines) {
+        if (known.includes(l) || !l.food.trim()) continue;
+        const part = await estimate(l.food.trim(), 1, 'portion');
+        if (part) entries.push(part);
+        else unknown.push(l.food.trim());
+      }
+      continue;
+    }
+    const guess = await estimate(x.name.trim(), x.menge, x.einheit);
+    if (guess) entries.push(guess);
+    else unknown.push(x.name.trim());
+  }
+
+  // Was die KI übersehen hat, die Liste aber als eigenes Wort sah, etwa der Kakao in „… und ein Kakao“
+  for (const l of rules) {
+    const food = l.food.trim();
+    if (sure.includes(l) || !food || food.split(' ').length > 2 || items.some((x) => mentioned(food, x.name))) continue;
+    const part = await estimate(food, 1, 'portion');
+    if (part) entries.push(part);
+    else unknown.push(food);
   }
   if (!entries.length) return null;
   return { ...base, entries, unknown };

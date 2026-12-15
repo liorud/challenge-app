@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { appAnswer } from '../../lib/coach/answers';
 import { looksLikeFood, recognizeFood, type FoodProposal } from '../../lib/coach/food';
 import { CHAT_KEY, idbDel, idbGet, idbSet, OLD_KEYS } from '../../lib/coach/db';
-import { stopChat, streamChat, unloadEngine, useEngine, type Msg } from '../../lib/coach/engine';
+import { loadEngine, stopChat, streamChat, unloadEngine, useEngine, type Msg } from '../../lib/coach/engine';
 import { snapshot } from '../../lib/coach/snapshot';
 import { todayKey, uid } from '../../lib/date';
 import { fmtInt } from '../../lib/format';
@@ -24,6 +24,8 @@ export interface Convo {
 export interface CoachError {
   text: string;
   retry: boolean;
+  /** Die technische Meldung, klein darunter, damit man sie weitergeben kann */
+  detail?: string;
 }
 
 const fresh = (): Convo => ({ items: [], updated: new Date().toISOString() });
@@ -140,6 +142,25 @@ export const useCoach = create<CoachState>((set, get) => {
     if (reply) push({ kind: 'coach', id: uid(), text: reply });
   }
 
+  /**
+   * Die KI ist abgestürzt, auf dem iPhone meist, weil Safari zu wenig Grafikspeicher hergibt.
+   * Kein automatischer Neustart, sonst passiert es immer wieder: Der Coach macht ohne KI weiter,
+   * bis du sie neu startest.
+   */
+  async function crashed(err: unknown) {
+    console.warn('Coach-Fehler', err);
+    const detail = String((err as Error)?.message ?? err).slice(0, 200);
+    useEngine.setState({ withoutAi: true });
+    await unloadEngine().catch(() => {});
+    set({
+      error: {
+        text: 'Die KI ist abgestürzt, wahrscheinlich hatte Safari nicht genug Speicher frei. Ich mache erst mal ohne KI weiter: Essensideen, Fragen zu Woche, Protein und Wasser und das Eintragen von Essen klappen trotzdem.',
+        retry: true,
+        detail
+      }
+    });
+  }
+
   async function handle(text: string) {
     set({ busy: true, error: null, live: '' });
     try {
@@ -151,11 +172,16 @@ export const useCoach = create<CoachState>((set, get) => {
         return;
       }
 
-      const aiReady = useEngine.getState().status === 'ready';
+      let aiReady = useEngine.getState().status === 'ready' && !useEngine.getState().withoutAi;
       const { library } = useStore.getState();
       if (looksLikeFood(text, library)) {
         set({ phase: 'food' });
-        const proposal = await recognizeFood(text, library, aiReady);
+        // Stürzt die KI dabei ab, erkennt die App das Essen eben selbst aus ihrer Lebensmittelliste
+        const proposal = await recognizeFood(text, library, aiReady).catch(async (err) => {
+          await crashed(err);
+          aiReady = false;
+          return recognizeFood(text, library, false);
+        });
         if (proposal) {
           const missing = proposal.unknown.length ? ` ${proposal.unknown.join(', ')} kenne ich nicht, das kannst du selbst eintragen.` : '';
           const guessed = proposal.entries.some((e) => e.estimated) ? ' Was ich geschätzt habe, steht dabei.' : '';
@@ -174,15 +200,17 @@ export const useCoach = create<CoachState>((set, get) => {
       }
 
       if (!aiReady) {
-        push({ kind: 'coach', id: uid(), text: 'Dafür muss die KI erst gestartet sein. Schließ den Coach und öffne ihn nochmal.' });
+        if (!get().error)
+          push({
+            kind: 'coach',
+            id: uid(),
+            text: 'Diese Frage kann ich nur mit der KI beantworten. Ohne KI helfe ich dir bei Essensideen, deiner Woche, Protein und Wasser, und ich trage Essen ein, wenn du schreibst, was du gegessen hast.'
+          });
         return;
       }
       await answer(text);
     } catch (err) {
-      console.warn('Coach-Fehler', err);
-      // Nach einem Absturz startet die KI beim nächsten Mal neu
-      await unloadEngine().catch(() => {});
-      set({ error: { text: 'Die KI ist gerade ausgestiegen. Versuch es nochmal.', retry: true } });
+      await crashed(err);
     } finally {
       const partial = get().live.trim();
       // Abgebrochene Antworten bleiben stehen, soweit sie schon da waren
@@ -221,6 +249,16 @@ export const useCoach = create<CoachState>((set, get) => {
 
     retry: async () => {
       if (get().busy) return;
+      set({ error: null });
+      // Ohne KI: erst die KI neu starten, dann die letzte Frage nochmal stellen
+      if (useEngine.getState().withoutAi) {
+        useEngine.setState({ withoutAi: false });
+        try {
+          await loadEngine();
+        } catch {
+          return;
+        }
+      }
       const last = [...get().convo.items].reverse().find((i) => i.kind === 'user');
       if (last && last.kind === 'user') await handle(last.text);
     },

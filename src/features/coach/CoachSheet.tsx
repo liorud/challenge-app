@@ -2,7 +2,7 @@ import { ArrowUp, Check, RotateCcw, Square } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
-import { cancelUnload, loadEngine, modelMb, modelSize, modelSizeText, refreshStatus, scheduleUnload, switchToSmallModel, useEngine } from '../../lib/coach/engine';
+import { cancelUnload, loadCrashed, loadEngine, modelMb, modelSizeText, refreshStatus, scheduleUnload, useEngine } from '../../lib/coach/engine';
 import type { FoodProposal } from '../../lib/coach/food';
 import { dateFromKey, todayKey, weekdayLong } from '../../lib/date';
 import { fmt1, fmtInt } from '../../lib/format';
@@ -108,12 +108,19 @@ function FoodCard({ proposal, status, onDecide }: { proposal: FoodProposal; stat
 
 /** Alles vor dem ersten Gespräch: Gerät prüfen, Modell laden, starten */
 function Setup() {
-  const { status, progress, mb, error, downsized } = useEngine();
+  const { status, progress, mb, error } = useEngine();
   const start = () => loadEngine().catch(() => {});
-  const smaller = () => {
-    switchToSmallModel();
-    start();
-  };
+  // Ist das Laden zuletzt abgestürzt, startet die KI nur noch auf Tippen
+  const crashed = loadCrashed();
+  const withoutAi = () => useEngine.setState({ withoutAi: true });
+  const noAiButton = (
+    <>
+      <button className="btn btn-glass glass btn-block" onClick={withoutAi}>
+        Ohne KI nutzen
+      </button>
+      <p className="hint-text">Ohne KI schlägt der Coach trotzdem Essen vor, beantwortet Fragen zu Woche, Protein und Wasser und trägt Essen ein.</p>
+    </>
+  );
   const size = modelMb();
   const busy = status === 'downloading' || status === 'loading';
 
@@ -128,8 +135,9 @@ function Setup() {
         <>
           <p>Der Coach ist eine KI, die direkt auf deinem iPhone läuft. Dafür braucht das iPhone iOS 26 oder neuer.</p>
           <p className="hint-text">Unter Einstellungen, Allgemein, Softwareupdate kannst du nachsehen. Nach dem Update funktioniert der Coach hier.</p>
+          {noAiButton}
         </>
-      ) : busy || status === 'stored' || status === 'checking' ? (
+      ) : busy || (status === 'stored' && !crashed) || status === 'checking' ? (
         <>
           <p>{status === 'downloading' ? 'Der Coach wird geladen. Lass die App dabei offen.' : 'Der Coach wird gestartet.'}</p>
           <div className="coach-progress">
@@ -155,18 +163,17 @@ function Setup() {
             Dafür lädt die App einmal etwa {modelSizeText()} herunter, am besten im WLAN. Danach geht der
             Coach auch offline.
           </p>
-          {downsized && (
-            <p className="hint-text warn">Die größere KI hat nicht in den Arbeitsspeicher gepasst. Darum nimmt die App jetzt eine kleinere.</p>
+          {crashed && (
+            <p className="hint-text warn">
+              Beim Starten der KI ist die App zuletzt abgestürzt, wahrscheinlich war zu wenig Speicher frei. Schließ andere Apps und versuch es nochmal,
+              oder nutz den Coach ohne KI.
+            </p>
           )}
           {error && <p className="hint-text warn">{error}</p>}
           <button className="btn btn-primary btn-block" onClick={start}>
-            {error ? 'Nochmal versuchen' : 'Coach laden'}
+            {error || crashed ? 'Nochmal versuchen' : status === 'stored' ? 'KI starten' : 'Coach laden'}
           </button>
-          {error && modelSize() === 'large' && (
-            <button className="btn btn-glass glass btn-block" onClick={smaller}>
-              Kleinere KI probieren
-            </button>
-          )}
+          {noAiButton}
         </>
       )}
     </div>
@@ -225,6 +232,7 @@ function Message({ item, onDecide }: { item: CoachItem; onDecide: (save: boolean
 export function CoachSheet() {
   const { close } = useUI();
   const status = useEngine((s) => s.status);
+  const withoutAi = useEngine((s) => !!s.withoutAi);
   const name = useStore((s) => s.profile?.name ?? '');
   const { convo, busy, phase, live, error, load, send, retry, stop, decide, reset } = useCoach();
   const [text, setText] = useState('');
@@ -242,8 +250,8 @@ export function CoachSheet() {
 
   // Ist die KI schon heruntergeladen, startet sie von selbst, auch nach einem Absturz
   useEffect(() => {
-    if (status === 'stored') loadEngine().catch(() => {});
-  }, [status]);
+    if (status === 'stored' && !withoutAi && !loadCrashed()) loadEngine().catch(() => {});
+  }, [status, withoutAi]);
 
   const items = convo.items;
 
@@ -289,7 +297,7 @@ export function CoachSheet() {
     reset();
   };
 
-  if (status !== 'ready') {
+  if (status !== 'ready' && !withoutAi) {
     return (
       <Sheet title="KI-Coach" onClose={close} tall>
         <Setup />
@@ -344,6 +352,14 @@ export function CoachSheet() {
       }
     >
       <div className="coach-thread">
+        {withoutAi && !error && (
+          <div className="coach-offline">
+            <span>Gerade ohne KI</span>
+            <button className="link-btn" onClick={retry} disabled={busy}>
+              KI starten
+            </button>
+          </div>
+        )}
         {items.length === 0 && !busy && <Intro name={name} onPick={(q) => submit(q)} onFood={startFood} />}
         {items.map((it) => (
           <Message key={it.id} item={it} onDecide={(save) => decide(it.id, save)} />
@@ -368,9 +384,10 @@ export function CoachSheet() {
             <p>{error.text}</p>
             {error.retry && (
               <button className="btn btn-glass glass btn-small" onClick={retry}>
-                <RotateCcw size={15} /> Nochmal versuchen
+                <RotateCcw size={15} /> {withoutAi ? 'KI neu starten' : 'Nochmal versuchen'}
               </button>
             )}
+            {error.detail && <p className="coach-error-detail">Fehler: {error.detail}</p>}
           </div>
         )}
         <div ref={endRef} />
