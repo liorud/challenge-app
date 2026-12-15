@@ -1205,6 +1205,25 @@
   --glass: linear-gradient(165deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
 }
 
+.scanner-torch {
+  position: absolute;
+  top: 26px;
+  left: 16px;
+  z-index: 3;
+  color: #fff;
+  --glass: linear-gradient(165deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+}
+
+.scanner-torch.on {
+  color: #1a1a1a;
+  --glass: linear-gradient(165deg, #fff6c8, #ffe27a);
+}
+
+.scanner-sub {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
 .scanner-panel {
   position: absolute;
   left: 12px;
@@ -1657,4 +1676,136 @@
   height: 6px;
   border-radius: 50%;
   background: var(--ink-3);
+}
+
+/* Schnelleingabe: „2 Brötchen mit Butter“ */
+.quick-add {
+  display: grid;
+  gap: 14px;
+}
+
+.quick-lines {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-lines li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  align-items: baseline;
+}
+
+.quick-name {
+  grid-column: 1;
+  grid-row: 1;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.quick-amount {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+
+.quick-kcal {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-weight: 600;
+}
+
+.quick-lines li.quick-miss {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.extra-missing {
+  margin-top: -4px;
+}
+
+/* Verbrauch heute */
+.burn-card {
+  display: grid;
+  gap: 14px;
+}
+
+.burn-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.burn-main {
+  margin: 0;
+}
+
+.burn-total {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.burn-projected {
+  margin: 0;
+  font-size: 14px;
+}
+
+.burn-projected .num {
+  font-weight: 650;
+}
+
+.burn-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.burn-bar span {
+  min-width: 3px;
+  border-radius: 3px;
+  transition: width 0.6s var(--ease-out);
+}
+
+.burn-legend {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.burn-legend dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.burn-legend dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.burn-note {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
 }

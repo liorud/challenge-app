@@ -9,7 +9,7 @@ export type CardioType = 'run' | 'walk' | 'bike' | 'swim' | 'hike' | 'other';
 export type ThemePref = 'system' | 'dark' | 'light';
 export type TrainingKind = 'strength' | CardioType;
 /** Nährwerte, die zusätzlich zu den Makros mitgezählt werden können */
-export type ExtraNutrient = 'fiber' | 'sugar' | 'satFat' | 'salt';
+export type ExtraNutrient = 'fiber' | 'sugar' | 'satFat' | 'salt' | 'potassium';
 
 /** Datum als lokaler Tag im Format YYYY-MM-DD */
 export type DayKey = string;
@@ -51,6 +51,8 @@ export interface Goals {
   sugar: number;
   satFat: number;
   salt: number;
+  /** Mindestens so viel Kalium (mg) */
+  potassium: number;
 }
 
 export interface Nutrients {
@@ -62,6 +64,14 @@ export interface Nutrients {
   fiber?: number;
   salt?: number;
   satFat?: number;
+  /** Kalium in mg */
+  potassium?: number;
+}
+
+/** Übliche Portion, z. B. "1 Stück" mit 55 g */
+export interface Portion {
+  label: string;
+  g: number;
 }
 
 export type FoodUnit = 'g' | 'ml';
@@ -77,7 +87,10 @@ export interface FoodItem {
   servingG?: number;
   /** Getränke werden in ml angegeben, Nährwerte gelten dann pro 100 ml */
   unit?: FoodUnit;
-  source: 'off' | 'custom';
+  /** Übliche Portionen, die als Auswahl angeboten werden */
+  portions?: Portion[];
+  /** off: Open Food Facts, basic: eingebaute Grundnahrungsmittel, custom: selbst angelegt */
+  source: 'off' | 'custom' | 'basic';
   uses: number;
   lastUsed: string;
 }
@@ -105,6 +118,8 @@ export interface FoodEntry {
   sugar?: number;
   satFat?: number;
   salt?: number;
+  /** Kalium in mg */
+  potassium?: number;
   createdAt: string;
 }
 

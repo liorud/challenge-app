@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { DayBars, MacroBar, Sparkline } from '../components/Charts';
 import Counter from '../components/reactbits/Counter';
 import { ExtraNutrients } from '../components/ExtraNutrients';
+import { BurnCard } from '../features/home/BurnCard';
 import { DayTimeline } from '../features/home/DayTimeline';
 import { ForYou } from '../features/home/ForYou';
 import { GoalCard } from '../features/home/GoalCard';
@@ -222,6 +223,8 @@ export function Home() {
           {weights.length > 1 && <Sparkline values={weights} color="var(--weight)" height={30} />}
         </button>
       </section>
+
+      <BurnCard />
 
       <GoalCard />
 

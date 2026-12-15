@@ -24,7 +24,8 @@ export function GoalsSheet() {
     fiber: goals.fiber,
     sugar: goals.sugar,
     satFat: goals.satFat,
-    salt: goals.salt
+    salt: goals.salt,
+    potassium: goals.potassium
   });
   const extraChanged = tracked.some((n) => extra[n] !== goals[n]);
 
@@ -96,7 +97,7 @@ export function GoalsSheet() {
           <div className="grid-2">
             {tracked.map((n) => (
               <Field key={n} label={`${EXTRA[n].short}, ${EXTRA[n].kind === 'min' ? 'mind.' : 'max.'}`}>
-                <NumberInput value={extra[n]} onChange={(v) => setExtra((x) => ({ ...x, [n]: v }))} unit="g" decimal={EXTRA[n].decimals > 0} />
+                <NumberInput value={extra[n]} onChange={(v) => setExtra((x) => ({ ...x, [n]: v }))} unit={EXTRA[n].unit} decimal={EXTRA[n].decimals > 0} />
               </Field>
             ))}
           </div>

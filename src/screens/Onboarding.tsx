@@ -381,6 +381,7 @@ function Result({ profile, workouts, nutrients }: { profile: Profile; workouts: 
                 value={g[n]}
                 color={EXTRA[n].color}
                 decimals={EXTRA[n].decimals}
+                unit={EXTRA[n].unit}
               />
             ))}
           </div>
@@ -419,13 +420,27 @@ function Result({ profile, workouts, nutrients }: { profile: Profile; workouts: 
   );
 }
 
-function Macro({ label, value, color, decimals = 0, prefix }: { label: string; value: number; color: string; decimals?: number; prefix?: string }) {
+function Macro({
+  label,
+  value,
+  color,
+  decimals = 0,
+  prefix,
+  unit = 'g'
+}: {
+  label: string;
+  value: number;
+  color: string;
+  decimals?: number;
+  prefix?: string;
+  unit?: string;
+}) {
   return (
     <div className="onb-macro">
       <span className="dot" style={{ color }} />
       <span className="num">
         {prefix && <small>{prefix} </small>}
-        {decimals ? fmt1(value) : fmtInt(value)} g
+        {decimals ? fmt1(value) : fmtInt(value)} {unit}
       </span>
       <span className="faint">{label}</span>
     </div>

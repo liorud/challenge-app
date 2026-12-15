@@ -34,6 +34,12 @@
   --fiber: #9ccf5c;
   --sugar: #e98bd6;
   --salt: #a9b6c8;
+  --potassium: #e3d061;
+  /* Verbrauch: Schlaf, Grundumsatz, Alltag, Training (auf Farbsehschwäche geprüft) */
+  --burn-sleep: #8590f0;
+  --burn-rest: #bd942b;
+  --burn-daily: #d46fb9;
+  --burn-training: #45b47c;
   --good: #46cf86;
   --warn: #f2b544;
   --bad: #ff6464;
@@ -78,6 +84,11 @@
   --fiber: #5d9a25;
   --sugar: #b8489f;
   --salt: #607086;
+  --potassium: #978500;
+  --burn-sleep: #5b67e0;
+  --burn-rest: #a37810;
+  --burn-daily: #b2479a;
+  --burn-training: #1f9e5f;
   --good: #1f9e5f;
   --warn: #c98a10;
   --bad: #d93636;

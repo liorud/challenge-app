@@ -86,7 +86,7 @@ export function Nutrition() {
           <MacroRow label="Kohlenhydrate" color="var(--carbs)" value={totals.carbs} goal={s.goals.carbs} />
           <MacroRow label="Fett" color="var(--fat)" value={totals.fat} goal={s.goals.fat} />
         </div>
-        <ExtraNutrients list={extras} totals={totals} goals={s.goals} variant="rows" />
+        <ExtraNutrients list={extras} totals={totals} goals={s.goals} variant="rows" foods={foods} />
         {burned > 0 && (
           <p className="hint-text">
             Training: <span className="num">{fmtInt(burned)}</span> kcal verbrannt

@@ -12,13 +12,26 @@ import { MEAL_OPTIONS, MEAL_TO, MEALS } from './meals';
 
 type Mode = 'total' | 'per100';
 
-export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayKey; meal: MealType; entry?: FoodEntry }) {
+/** barcode: Produkt war beim Scannen unbekannt. Es wird mit Barcode gespeichert, damit der nächste Scan klappt. */
+export function ManualFoodSheet({
+  date,
+  meal: initialMeal,
+  entry,
+  barcode,
+  name: initialName
+}: {
+  date: DayKey;
+  meal: MealType;
+  entry?: FoodEntry;
+  barcode?: string;
+  name?: string;
+}) {
   const { addFood, updateFood, removeFood, saveLibraryItem, settings } = useStore();
   const tracked = trackedNutrients(settings);
   const { close, closeAll, toast } = useUI();
-  const [mode, setMode] = useState<Mode>('total');
+  const [mode, setMode] = useState<Mode>(barcode ? 'per100' : 'total');
   const [meal, setMeal] = useState<MealType>(entry?.meal ?? initialMeal);
-  const [name, setName] = useState(entry?.name ?? '');
+  const [name, setName] = useState(entry?.name ?? initialName ?? '');
   const [kcal, setKcal] = useState<number | undefined>(entry?.kcal);
   const [protein, setProtein] = useState<number | undefined>(entry?.protein);
   const [carbs, setCarbs] = useState<number | undefined>(entry?.carbs);
@@ -29,7 +42,8 @@ export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayK
     fiber: entry?.fiber,
     sugar: entry?.sugar,
     satFat: entry?.satFat,
-    salt: entry?.salt
+    salt: entry?.salt,
+    potassium: entry?.potassium
   }));
 
   const per100 = { kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0, ...extra };
@@ -45,11 +59,12 @@ export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayK
         name: label,
         per100: mode === 'per100' ? per100 : scaleNutrients(per100, 100),
         servingG: mode === 'per100' ? grams : undefined,
+        barcode,
         source: 'custom'
       });
       itemId = mode === 'per100' ? item.id : undefined;
     }
-    const data = { date, meal, name: label, grams: mode === 'per100' ? grams : undefined, itemId, ...totals };
+    const data = { date, meal, name: label, grams: mode === 'per100' ? grams : undefined, itemId, barcode, ...totals };
     if (entry) {
       updateFood(entry.id, data);
       toast({ title: 'Eintrag aktualisiert' });
@@ -62,7 +77,7 @@ export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayK
 
   return (
     <Sheet
-      title={entry ? 'Eintrag bearbeiten' : `Manuell, ${relativeDay(date).toLowerCase()}`}
+      title={entry ? 'Eintrag bearbeiten' : barcode ? 'Neues Produkt' : `Manuell, ${relativeDay(date).toLowerCase()}`}
       onClose={close}
       tall
       footer={
@@ -72,7 +87,12 @@ export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayK
       }
     >
       <div className="stack">
-        {!entry && (
+        {barcode && (
+          <p className="hint-text">
+            Übertrag die Werte pro 100 g von der Packung. Das Produkt wird mit dem Barcode {barcode} gespeichert, beim nächsten Scan kennt die App es.
+          </p>
+        )}
+        {!entry && !barcode && (
           <Segmented
             value={mode}
             onChange={setMode}
@@ -116,7 +136,7 @@ export function ManualFoodSheet({ date, meal: initialMeal, entry }: { date: DayK
           <div className="grid-2">
             {tracked.map((n) => (
               <Field key={n} label={EXTRA[n].short}>
-                <NumberInput value={extra[n]} onChange={(v) => setExtra((x) => ({ ...x, [n]: v }))} unit="g" decimal />
+                <NumberInput value={extra[n]} onChange={(v) => setExtra((x) => ({ ...x, [n]: v }))} unit={EXTRA[n].unit} decimal={EXTRA[n].unit === 'g'} />
               </Field>
             ))}
           </div>

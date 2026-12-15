@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { calcGoals, completeGoals } from '../lib/calc';
 import { nowTime, todayKey, uid } from '../lib/date';
+import { DEFAULT_NUTRIENTS } from '../lib/nutrients';
 import type {
   CardioEntry,
   DayKey,
@@ -113,7 +114,7 @@ export const useStore = create<DataState & Actions>()(
 
       setGoals: (g, manual = true) =>
         set((s) => {
-          const nutritionTouched = ['kcal', 'protein', 'carbs', 'fat', 'waterMl', 'fiber', 'sugar', 'satFat', 'salt'].some((k) => k in g);
+          const nutritionTouched = ['kcal', 'protein', 'carbs', 'fat', 'waterMl', 'fiber', 'sugar', 'satFat', 'salt', 'potassium'].some((k) => k in g);
           return { goals: { ...s.goals, ...g }, autoGoals: manual && nutritionTouched ? false : s.autoGoals };
         }),
 
@@ -214,12 +215,19 @@ export const useStore = create<DataState & Actions>()(
     {
       name: 'challenge-app-v1',
       storage: createJSONStorage(() => localStorage),
-      version: 2,
-      // Version 2: Ziele für Ballaststoffe, Zucker, gesättigte Fette und Salz.
-      // Automatische Ziele werden mit den neuen, persönlicheren Formeln neu berechnet.
+      version: 3,
       migrate: (persisted, version) => {
-        const s = upgrade(persisted as DataState);
-        return version < 2 && s.autoGoals && s.profile ? { ...s, goals: calcGoals(s.profile, s.goals) } : s;
+        let s = upgrade(persisted as DataState);
+        // Version 2: Ziele für Ballaststoffe, Zucker, gesättigte Fette und Salz.
+        // Automatische Ziele werden mit den neuen, persönlicheren Formeln neu berechnet.
+        if (version < 2 && s.autoGoals && s.profile) s = { ...s, goals: calcGoals(s.profile, s.goals) };
+        // Version 3: Kalium, wird für bestehende Nutzer gleich mitgezählt
+        if (version < 3) {
+          const settings = s.settings ?? initial.settings;
+          const list = settings.nutrients ?? DEFAULT_NUTRIENTS;
+          s = { ...s, settings: { ...settings, nutrients: list.includes('potassium') ? list : [...list, 'potassium'] } };
+        }
+        return s;
       },
       partialize: (s) => {
         const { profile, goals, autoGoals, foods, library, cardio, strength, customExercises, sleep, water, weights, unlocked, settings } = s;

@@ -102,12 +102,14 @@ export const enduranceFocus = (p: Pick<Profile, 'favorites'>) =>
   Boolean(p.favorites?.length && !p.favorites.includes('strength'));
 
 /** Ballaststoffe mindestens 30 g (DGE), bei mehr Kalorien 14 g je 1.000 kcal.
-    Zucker, gesättigte Fette und Salz höchstens nach den EU-Referenzmengen (90 g, 20 g, 6 g bei 2.000 kcal). */
+    Zucker, gesättigte Fette und Salz höchstens nach den EU-Referenzmengen (90 g, 20 g, 6 g bei 2.000 kcal).
+    Kalium mindestens 4.000 mg (DGE-Schätzwert für Erwachsene). */
 export const nutrientGoals = (kcal: number) => ({
   fiber: Math.round(Math.max(30, (kcal / 1000) * 14)),
   sugar: roundTo((90 * kcal) / 2000, 5),
   satFat: Math.round((20 * kcal) / 2000),
-  salt: 6
+  salt: 6,
+  potassium: 4000
 });
 
 export function calcGoals(p: Profile, prev?: Partial<Goals>): Goals {

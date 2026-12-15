@@ -1,5 +1,5 @@
-import { EXTRA } from '../lib/nutrients';
-import type { ExtraNutrient, Goals } from '../lib/types';
+import { EXTRA, extraText } from '../lib/nutrients';
+import type { ExtraNutrient, FoodEntry, Goals } from '../lib/types';
 import type { Totals } from '../lib/stats';
 
 const fmt = (v: number, decimals: number) =>
@@ -13,15 +13,23 @@ export function ExtraNutrients({
   list,
   totals,
   goals,
-  variant
+  variant,
+  foods
 }: {
   list: ExtraNutrient[];
   totals: Totals;
   goals: Goals;
   variant: 'compact' | 'rows';
+  /** Einträge des Tages, um fehlende Angaben zu nennen */
+  foods?: FoodEntry[];
 }) {
   if (!list.length) return null;
+  // Nicht jede Packung nennt alle Werte, dann ist die Summe zu niedrig
+  const missing = foods?.length
+    ? list.map((n) => ({ n, count: foods.filter((f) => f[n] === undefined).length })).filter((m) => m.count > 0)
+    : [];
   return (
+    <>
     <div className={variant === 'compact' ? 'extra-compact' : 'macro-rows extra-rows'}>
       {list.map((n) => {
         const m = EXTRA[n];
@@ -29,7 +37,7 @@ export function ExtraNutrients({
         const goal = goals[n];
         const over = m.kind === 'max' && value > goal;
         const color = over ? 'var(--bad)' : m.color;
-        const goalText = `${m.kind === 'max' ? 'max. ' : ''}${fmt(goal, m.decimals)} g`;
+        const goalText = `${m.kind === 'max' ? 'max. ' : ''}${extraText(n, goal)}`;
         if (variant === 'compact') {
           return (
             <div key={n} className="extra-stat">
@@ -62,5 +70,12 @@ export function ExtraNutrients({
         );
       })}
     </div>
+    {missing.length > 0 && (
+      <p className="hint-text extra-missing">
+        Ohne Angabe: {missing.map((m) => `${EXTRA[m.n].label} bei ${m.count} von ${foods!.length} ${foods!.length === 1 ? 'Eintrag' : 'Einträgen'}`).join(', ')}.
+        Die Summe ist dann etwas zu niedrig.
+      </p>
+    )}
+    </>
   );
 }

@@ -12,9 +12,11 @@ export interface Totals {
   sugar: number;
   satFat: number;
   salt: number;
+  /** mg */
+  potassium: number;
 }
 
-export const emptyTotals = (): Totals => ({ kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, satFat: 0, salt: 0 });
+export const emptyTotals = (): Totals => ({ kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, satFat: 0, salt: 0, potassium: 0 });
 
 const addTo = (t: Totals, f: FoodEntry) => {
   t.kcal += f.kcal;
@@ -25,6 +27,7 @@ const addTo = (t: Totals, f: FoodEntry) => {
   t.sugar += f.sugar ?? 0;
   t.satFat += f.satFat ?? 0;
   t.salt += f.salt ?? 0;
+  t.potassium += f.potassium ?? 0;
   return t;
 };
 

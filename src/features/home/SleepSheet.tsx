@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { DayBars } from '../../components/Charts';
 import { Field } from '../../components/Form';
 import { Sheet } from '../../components/Sheet';
+import { sleepBurn } from '../../lib/burn';
 import { sleepHours } from '../../lib/calc';
 import { addDays, todayKey, weekdayShort } from '../../lib/date';
-import { fmt1, fmtHoursMin, fmtMinutes } from '../../lib/format';
+import { fmt1, fmtHoursMin, fmtInt, fmtMinutes } from '../../lib/format';
 import type { DayKey } from '../../lib/types';
 import { useStore } from '../../store/useStore';
 import { useUI } from '../../store/useUI';
@@ -12,7 +13,7 @@ import { useUI } from '../../store/useUI';
 export const QUALITY = ['Mies', 'Schlecht', 'Okay', 'Gut', 'Super'];
 
 export function SleepSheet({ date: initialDate }: { date?: DayKey }) {
-  const { sleep, goals, saveSleep, removeSleep } = useStore();
+  const { sleep, goals, saveSleep, removeSleep, profile } = useStore();
   const { close, toast } = useUI();
   const today = todayKey();
   const [date, setDate] = useState<DayKey>(initialDate ?? today);
@@ -71,6 +72,7 @@ export function SleepSheet({ date: initialDate }: { date?: DayKey }) {
           <span className="muted">
             {hours >= goals.sleepHours - 0.25 ? 'Schlafziel erreicht' : `${fmtMinutes((goals.sleepHours - hours) * 60)} unter deinem Ziel`}
           </span>
+          {profile && <span className="muted">Im Schlaf verbrannt: etwa {fmtInt(sleepBurn(profile, hours))} kcal</span>}
         </div>
 
         <div className="grid-2">

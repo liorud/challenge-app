@@ -3,7 +3,7 @@ import { Icon } from '../components/Icon';
 import { useRef, useState } from 'react';
 import { Segmented, Toggle } from '../components/Form';
 import { ACTIVITY, baseTdee, bmr, bmrFormula, DIET, EXPERIENCE, GOAL, toggleIn } from '../lib/calc';
-import { EXTRA, EXTRA_ORDER, glassSize, trackedNutrients } from '../lib/nutrients';
+import { EXTRA, EXTRA_ORDER, extraText, glassSize, trackedNutrients } from '../lib/nutrients';
 import { todayKey } from '../lib/date';
 import { fmt1, fmtInt } from '../lib/format';
 import { useSystemReducedMotion } from '../lib/motionPref';
@@ -91,7 +91,7 @@ export function SettingsScreen() {
             <GoalRow
               key={n}
               label={EXTRA[n].label}
-              value={`${EXTRA[n].kind === 'min' ? 'mind.' : 'max.'} ${EXTRA[n].decimals ? fmt1(s.goals[n]) : fmtInt(s.goals[n])} g`}
+              value={`${EXTRA[n].kind === 'min' ? 'mind.' : 'max.'} ${extraText(n, s.goals[n])}`}
               onClick={() => open({ kind: 'goals' })}
             />
           ))}

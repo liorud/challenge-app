@@ -16,7 +16,7 @@ export type SheetSpec =
   | { kind: 'food-add'; date: DayKey; meal: MealType }
   | { kind: 'scanner'; date: DayKey; meal: MealType }
   | { kind: 'product'; item: FoodItem; date: DayKey; meal: MealType; entry?: FoodEntry; scanned?: boolean }
-  | { kind: 'food-manual'; date: DayKey; meal: MealType; entry?: FoodEntry }
+  | { kind: 'food-manual'; date: DayKey; meal: MealType; entry?: FoodEntry; barcode?: string; name?: string }
   | { kind: 'fitness-add' }
   | { kind: 'cardio'; entry?: CardioEntry; type?: CardioType }
   | { kind: 'strength'; workout?: StrengthWorkout; template?: StrengthWorkout }

@@ -4,7 +4,7 @@ import { Field, NumberInput, Segmented } from '../../components/Form';
 import { Sheet } from '../../components/Sheet';
 import { nowTime, relativeDay, todayKey } from '../../lib/date';
 import { fmt1, fmtInt } from '../../lib/format';
-import { EXTRA, trackedNutrients } from '../../lib/nutrients';
+import { EXTRA, extraText, trackedNutrients } from '../../lib/nutrients';
 import { scaleNutrients } from '../../lib/openfoodfacts';
 import type { DayKey, FoodEntry, FoodItem, MealType } from '../../lib/types';
 import { useStore } from '../../store/useStore';
@@ -36,8 +36,19 @@ export function ProductSheet({
   const t = scaleNutrients(item.per100, g);
   const valid = g > 0;
 
+  // Bekannte Portionen zuerst („1 Stück, 55 g“, „2 Stück, 110 g“), dann runde Mengen
+  const first = item.portions?.[0];
   const presets = [
-    ...(item.servingG ? [{ label: `1 Portion (${fmt1(item.servingG)} ${unit})`, g: item.servingG }] : []),
+    ...(item.portions?.length
+      ? [
+          ...item.portions.map((pt) => ({ label: `${pt.label}, ${fmt1(pt.g)} ${unit}`, g: pt.g })),
+          ...(first && first.label.startsWith('1 ')
+            ? [2, 3].map((n) => ({ label: `${n} ${first.label.slice(2)}, ${fmt1(first.g * n)} ${unit}`, g: first.g * n }))
+            : [])
+        ]
+      : item.servingG
+        ? [{ label: `1 Portion (${fmt1(item.servingG)} ${unit})`, g: item.servingG }]
+        : []),
     ...(drink ? [200, 250, 330, 500] : [50, 100, 150, 250]).map((g) => ({ label: `${g} ${unit}`, g }))
   ].filter((p, i, arr) => arr.findIndex((x) => x.g === p.g) === i);
 
@@ -76,7 +87,8 @@ export function ProductSheet({
     ['davon Zucker', p.sugar, 'g', true],
     ['Ballaststoffe', p.fiber, 'g'],
     ['Protein', p.protein, 'g'],
-    ['Salz', p.salt, 'g']
+    ['Salz', p.salt, 'g'],
+    ['Kalium', p.potassium, 'mg']
   ];
 
   return (
@@ -122,7 +134,7 @@ export function ProductSheet({
               .map((n) => (
                 <span key={n}>
                   <i className="dot" style={{ color: EXTRA[n].color }} />
-                  <span className="num">{fmt1(t[n]!)} g</span> {EXTRA[n].short}
+                  <span className="num">{extraText(n, t[n]!)}</span> {EXTRA[n].short}
                 </span>
               ))}
           </div>
@@ -153,13 +165,14 @@ export function ProductSheet({
                   <tr key={label} className={sub ? 'sub' : ''}>
                     <th scope="row">{label}</th>
                     <td className="num">
-                      {unit === 'kcal' ? fmtInt(v!) : fmt1(v!)} {unit}
+                      {unit === 'g' ? fmt1(v!) : fmtInt(v!)} {unit}
                     </td>
                   </tr>
                 ))}
             </tbody>
           </table>
           {item.source === 'off' && <p className="source-note">Daten von Open Food Facts. Prüf sie im Zweifel mit der Packung.</p>}
+          {item.source === 'basic' && <p className="source-note">Durchschnittswerte. Je nach Rezept und Größe weicht es etwas ab.</p>}
         </div>
 
         {entry && (

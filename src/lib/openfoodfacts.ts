@@ -27,6 +27,7 @@ const num = (v: unknown) => {
 };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+const mg = (g: number | undefined) => (g === undefined ? undefined : Math.round(g * 1000));
 
 function toNutrients(n: OffNutriments = {}): Nutrients | null {
   let kcal = num(n['energy-kcal_100g']);
@@ -43,7 +44,9 @@ function toNutrients(n: OffNutriments = {}): Nutrients | null {
     sugar: num(n['sugars_100g']),
     fiber: num(n['fiber_100g']),
     salt: num(n['salt_100g']),
-    satFat: num(n['saturated-fat_100g'])
+    satFat: num(n['saturated-fat_100g']),
+    // Open Food Facts speichert Kalium in g, die App rechnet in mg
+    potassium: mg(num(n['potassium_100g']))
   };
 }
 
@@ -86,29 +89,56 @@ function toItem(p: OffProduct): FoodItem | null {
 export class OffError extends Error {
   constructor(
     message: string,
-    public kind: 'not-found' | 'no-nutrients' | 'network'
+    public kind: 'not-found' | 'no-nutrients' | 'network',
+    /** Produktname, falls bekannt, aber ohne Nährwerte */
+    public productName?: string
   ) {
     super(message);
   }
 }
 
-export async function fetchProduct(barcode: string, signal?: AbortSignal): Promise<FoodItem> {
+/** UPC-A (12 Stellen) ist derselbe Code wie EAN-13 mit führender Null */
+const barcodeVariants = (code: string) => {
+  const list = [code];
+  if (code.length === 12) list.push(`0${code}`);
+  if (code.length === 13 && code.startsWith('0')) list.push(code.slice(1));
+  return list;
+};
+
+async function fetchOne(code: string, signal?: AbortSignal): Promise<OffProduct | null> {
+  // Nach 9 Sekunden abbrechen, statt endlos zu laden
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9000);
+  signal?.addEventListener('abort', () => ctrl.abort());
   let res: Response;
   try {
-    res = await fetch(
-      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=${FIELDS}`,
-      { signal }
-    );
+    res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`, {
+      signal: ctrl.signal
+    });
   } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e;
-    throw new OffError('Keine Verbindung. Prüf dein Internet und versuch es erneut.', 'network');
+    if (signal?.aborted) throw e;
+    throw new OffError('Keine Verbindung oder die Datenbank antwortet nicht. Versuch es gleich nochmal.', 'network');
+  } finally {
+    clearTimeout(timer);
   }
-  if (res.status === 404) throw new OffError(`Produkt ${barcode} ist nicht in der Datenbank.`, 'not-found');
+  if (res.status === 404) return null;
   if (!res.ok) throw new OffError('Die Produktdatenbank antwortet gerade nicht. Versuch es gleich nochmal.', 'network');
   const data = (await res.json()) as { status?: number; product?: OffProduct };
-  if (!data.product || data.status === 0) throw new OffError(`Produkt ${barcode} ist nicht in der Datenbank.`, 'not-found');
-  const item = toItem({ ...data.product, code: data.product.code ?? barcode });
-  if (!item) throw new OffError('Für dieses Produkt fehlen die Nährwerte. Trag es manuell ein.', 'no-nutrients');
+  return data.product && data.status !== 0 ? { ...data.product, code: data.product.code ?? code } : null;
+}
+
+export async function fetchProduct(barcode: string, signal?: AbortSignal): Promise<FoodItem> {
+  let product: OffProduct | null = null;
+  for (const code of barcodeVariants(barcode)) {
+    product = await fetchOne(code, signal);
+    if (product) break;
+  }
+  if (!product) throw new OffError('Dieses Produkt kennt die Datenbank noch nicht.', 'not-found');
+  const item = toItem({ ...product, code: barcode });
+  if (!item) {
+    const name = (product.product_name_de || product.product_name || '').trim() || undefined;
+    throw new OffError(`${name ?? 'Das Produkt'} ist bekannt, aber ohne Nährwerte.`, 'no-nutrients', name);
+  }
   return item;
 }
 
@@ -150,6 +180,7 @@ export const scaleNutrients = (per100: Nutrients, grams: number) => {
     fiber: opt(per100.fiber, r1),
     sugar: opt(per100.sugar, r1),
     satFat: opt(per100.satFat, r1),
-    salt: opt(per100.salt, r2)
+    salt: opt(per100.salt, r2),
+    potassium: opt(per100.potassium, Math.round)
   };
 };

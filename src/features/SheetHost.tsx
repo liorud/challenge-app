@@ -28,7 +28,7 @@ function render(s: OpenSheet) {
     case 'product':
       return <ProductSheet item={s.item} date={s.date} meal={s.meal} entry={s.entry} scanned={s.scanned} />;
     case 'food-manual':
-      return <ManualFoodSheet date={s.date} meal={s.meal} entry={s.entry} />;
+      return <ManualFoodSheet date={s.date} meal={s.meal} entry={s.entry} barcode={s.barcode} name={s.name} />;
     case 'fitness-add':
       return <FitnessAddSheet />;
     case 'cardio':
